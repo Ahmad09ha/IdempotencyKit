@@ -63,6 +63,8 @@ jobs:
           path: artifacts/npm
       - name: Verify exact package family and record source and SHA-256
         run: python3 scripts/release-preflight.py inventory artifacts --source "$GITHUB_SHA" --candidate
+      - name: Validate first-release NuGet archive order and checksums (no publishing)
+        run: python3 scripts/verify-first-nuget-release.py artifacts --source "$GITHUB_SHA"
       - name: Read public registry metadata (no credentials, no reservation)
         run: python3 scripts/release-preflight.py registry artifacts
       - uses: actions/upload-artifact@v4
