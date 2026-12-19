@@ -47,11 +47,21 @@ for file in sorted(feed.glob("*.nupkg")):
         assert dependencies >= references, f"{name} dropped an internal package dependency."
         assert not any(dep.casefold() == "idempotencykit.aspnetcore" for dep in dependencies), f"{name}: old contested dependency."
         assembly = assembly_name(projects[name])
+        permitted = {f"lib/net10.0/{assembly}.dll", f"lib/net10.0/{assembly}.xml",
+                     "README.md", "LICENSE", nuspecs[0], "_rels/.rels", "[Content_Types].xml"}
         for asset in (f"lib/net10.0/{assembly}.dll", f"lib/net10.0/{assembly}.xml", "README.md"):
             assert asset in assets, f"{name}: missing {asset}."
         if name in ("IdempotencyKit.Postgres", "IdempotencyKit.SqlServer", "IdempotencyKit.Sqlite"):
             migration = f"sql/{name.split('.')[-1].lower()}/001_idempotencykit_records.sql"
             assert migration in assets, f"{name}: missing migration."
+            permitted.add(migration)
+        # Dependencies must be referenced by nuspec, not redistributed inside
+        # our MIT package. Only our assembly, docs, migration and OPC metadata.
+        unexpected = [asset for asset in assets if asset not in permitted and
+                      not (asset.startswith("package/services/metadata/core-properties/")
+                           and asset.endswith(".psmdcp")
+                           and asset.count("/") == 4)]
+        assert not unexpected, f"{name}: unexpected bundled content: {unexpected}"
 assert metadata.keys() == projects.keys(), f"Missing: {projects.keys() - metadata.keys()}"
 assert len(versions) == 1, "Expected matching internal package versions."
 assert len(descriptions) == len(projects), "Expected specific package descriptions."
