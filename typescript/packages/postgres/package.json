@@ -1,7 +1,11 @@
 {
   "name": "@idempotencykit/postgres",
   "version": "0.1.0-preview.1",
-  "private": true,
+  "publishConfig": {
+    "access": "public",
+    "tag": "next",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -26,7 +26,7 @@ def load_json(path):
 def emit(path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
-def inventory(directory, source):
+def inventory(directory, source, candidate=False):
     if not re.fullmatch(r"[0-9a-f]{40}", source or ""):
         raise SystemExit("Source must be the checked-out full commit SHA")
     props = ET.parse(ROOT / "dotnet/src/Directory.Build.props")
@@ -34,6 +34,9 @@ def inventory(directory, source):
     assert version and re.fullmatch(r"\d+\.\d+\.\d+-preview\.\d+", version)
     root_license = (ROOT / "LICENSE").read_bytes()
     assert root_license.startswith(b"MIT License\n"), "Expected canonical root MIT text"
+    for path in ("typescript/package.json", "typescript/apps/orders-api/package.json"):
+        assert load_json(ROOT / path).get("private") is True, path
+    expected_publish_config = {"access": "public", "tag": "next", "registry": "https://registry.npmjs.org/"}
     seen = {"nuget": set(), "npm": set()}
     packages = []
     def record(registry, path, name, packed_version, license_id, private):
@@ -60,11 +63,24 @@ def inventory(directory, source):
         with tarfile.open(p, "r:gz") as archive:
             meta = json.load(archive.extractfile("package/package.json"))
             assert archive.extractfile("package/LICENSE").read() == root_license, f"{p.name}: mismatched license"
+            if candidate:
+                assert meta.get("private", False) is False, p.name
+                assert meta.get("publishConfig") == expected_publish_config, p.name
+                package_dir = ROOT / "typescript/packages" / meta["name"].split("/")[-1]
+                source_meta = load_json(package_dir / "package.json")
+                for key in ("name", "version", "dependencies", "peerDependencies", "repository", "publishConfig"):
+                    assert meta.get(key) == source_meta.get(key), (p.name, key)
+                assert archive.extractfile("package/README.md").read() == (package_dir / "README.md").read_bytes(), p.name
+                for name, requirement in meta.get("dependencies", {}).items():
+                    if name in NPM_IDS:
+                        assert requirement == version, (p.name, name, requirement)
+            else:
+                assert meta.get("private") is True, p.name
             record("npm", p, meta["name"], meta["version"], meta.get("license"), meta.get("private", False))
     assert seen["nuget"] == NUGET_IDS and seen["npm"] == NPM_IDS, "Missing or extra package IDs"
     # Verify project MIT metadata/text on every archive. This is not a legal
     # audit of third-party rights or proof of registry ownership/authorization.
-    manifest = {"source_sha": source, "version": version, "purpose": "no-publish-preview",
+    manifest = {"source_sha": source, "version": version, "purpose": "release-candidate-no-publish" if candidate else "no-publish-preview",
                 "packages": sorted(packages, key=lambda p: (p["registry"], p["id"]))}
     emit(directory / "release-manifest.json", manifest)
     (directory / "SHA256SUMS").write_text("".join(
@@ -114,8 +130,9 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("mode", choices=("inventory", "registry"))
 parser.add_argument("directory", type=Path)
 parser.add_argument("--source")
+parser.add_argument("--candidate", action="store_true", help="Verify publication-ready npm metadata; never write to a registry")
 args = parser.parse_args()
 if args.mode == "inventory":
-    inventory(args.directory.resolve(), args.source)
+    inventory(args.directory.resolve(), args.source, args.candidate)
 else:
     registry(args.directory.resolve())
