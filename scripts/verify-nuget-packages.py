@@ -45,12 +45,15 @@ for file in sorted(feed.glob("*.nupkg")):
             for ref in ET.parse(projects[name]).findall(".//ProjectReference")
         }
         assert dependencies >= references, f"{name} dropped an internal package dependency."
+        external_refs = {ref.attrib["Include"] for ref in ET.parse(projects[name]).findall(".//PackageReference")}
+        assert dependencies >= external_refs, f"{name} dropped an external package dependency."
         assert not any(dep.casefold() == "idempotencykit.aspnetcore" for dep in dependencies), f"{name}: old contested dependency."
         assembly = assembly_name(projects[name])
         permitted = {f"lib/net10.0/{assembly}.dll", f"lib/net10.0/{assembly}.xml",
                      "README.md", "LICENSE", nuspecs[0], "_rels/.rels", "[Content_Types].xml"}
         for asset in (f"lib/net10.0/{assembly}.dll", f"lib/net10.0/{assembly}.xml", "README.md"):
             assert asset in assets, f"{name}: missing {asset}."
+        assert archive.read("README.md") == (root / "docs/PACKAGE_README.md").read_bytes(), f"{name}: missing current package notice."
         if name in ("IdempotencyKit.Postgres", "IdempotencyKit.SqlServer", "IdempotencyKit.Sqlite"):
             migration = f"sql/{name.split('.')[-1].lower()}/001_idempotencykit_records.sql"
             assert migration in assets, f"{name}: missing migration."
