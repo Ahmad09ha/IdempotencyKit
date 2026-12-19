@@ -21,7 +21,7 @@ jobs:
           node-version-file: typescript/.nvmrc
       - name: Regenerate exact lock with scoped patched dependency
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; const f="package.json"; const p=JSON.parse(fs.readFileSync(f)); p.overrides={...p.overrides,"@nestjs/cli@12.0.15":{"minimatch":"11.0.10"}}; fs.writeFileSync(f,JSON.stringify(p,null,2)+"\n")'
+          node --input-type=module -e 'import fs from "node:fs"; const f="package.json"; const p=JSON.parse(fs.readFileSync(f)); p.overrides={...p.overrides,"@nestjs/cli":{"minimatch":"11.0.10"}}; fs.writeFileSync(f,JSON.stringify(p,null,2)+"\n")'
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           git diff -- package.json package-lock.json
       - name: Verify install and advisory report
