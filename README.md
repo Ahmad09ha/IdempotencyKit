@@ -1,6 +1,6 @@
 # IdempotencyKit
 
-**One HTTP idempotency contract. Two native implementations: ASP.NET Core and NestJS.**
+**One HTTP idempotency contract. ASP.NET Core and NestJS implementations; PHP Core in development.**
 
 > **Project status:** Standard-mode HTTP, PostgreSQL/SQL Server 2022/SQLite stores and explicit same-database Transactional APIs, EF Core 10 bridges, and provider-specific ASP.NET Core and NestJS Express endpoints are implemented. Both Orders samples now run a real protected SQLite write. The preview build prepares 11 NuGet and eight npm packages; none have been published. See [getting started](docs/GETTING_STARTED.md), [شرح المشروع بالعربي](docs/WALKTHROUGH_AR.md), [operations](docs/OPERATIONS.md) and [release instructions](docs/RELEASING.md).
 
@@ -25,6 +25,10 @@ The server creates order `#1001` and commits the database transaction. The HTTP 
 An idempotency-aware endpoint can instead use the same client-supplied key to recognize the logical operation, and, once safely completed, replay the original `201 Created` response for order `#1001`.
 
 There is an important catch: **“the handler ran” and “the result was durably recorded” are not necessarily atomic.** If the server commits an order but crashes before storing the result, ordinary middleware may be unable to determine whether retrying is safe. This project treats that crash window as a first-class engineering problem.
+
+## PHP Core (development)
+
+A framework-independent PHP 8.3+ core lives in [`php/`](php/README.md). It consumes the same identity/fingerprint and transactional outcome fixtures as .NET and TypeScript. PHP database providers and Laravel integration are not implemented; no Composer package has been published.
 
 ## Workspace packages and provider strategy
 

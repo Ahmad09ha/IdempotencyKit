@@ -1,0 +1,62 @@
+# PHP Core (development)
+
+Framework-independent PHP implementation of the IdempotencyKit v1 core. This is
+source code only; no Composer/Packagist publication is included. PHP 8.3+ and
+mbstring are required (no third-party runtime packages).
+
+## Run
+
+From the repository root:
+
+```sh
+composer --working-dir=php/packages/core install
+php php/tests/core.php
+```
+
+The tests consume the original shared `spec/test-vectors/fingerprint-v1.json`
+and `spec/fixtures/transactional-provider-v1.json` directly. The latter verifies
+outcome contracts, not database behavior.
+
+## Example
+
+```php
+require 'php/packages/core/vendor/autoload.php';
+
+use IdempotencyKit\Core\RequestIdentityHasher;
+use IdempotencyKit\Core\RequestFingerprinter;
+
+$scopeKey = RequestIdentityHasher::computeScopeKey([
+    'namespace' => 'orders-api',
+    'operationId' => 'orders.create.v1',
+    'principalId' => 'user-25', // authenticated server-side identity
+    'tenantId' => 'tenant-10', // authenticated server-side tenancy
+    'clientKey' => 'order-abc-123',
+]);
+
+$fingerprint = RequestFingerprinter::compute([
+    'method' => 'POST',
+    'operationId' => 'orders.create.v1',
+    'path' => '/orders',
+    'query' => [],
+    'bodyJson' => '{"productId":50,"quantity":2}', // original request text
+]);
+```
+
+See [IK-CJSON/1](../spec/IDENTITY_AND_FINGERPRINT.md) for hashing semantics,
+limits and trusted scope requirements. PHP uses a bounded parser retaining raw
+decimal tokens and UTF-16BE byte ordering; native JSON decoding is restricted
+to validated string tokens. No Unicode normalization is applied. Blank scope
+checks reject whitespace including U+0085 and U+FEFF (conservative union of
+.NET and JS whitespace rules); the parser enforces a maximum of 32 containers.
+
+The Core exposes state and result enums, binary-safe response DTO, Standard-mode
+store and provider-neutral Transactional-mode executor interfaces, and bounded
+process-local telemetry. PHP interfaces are synchronous with millisecond
+durations; future drivers own the actual transaction/session and all database
+coordination. Result constructors enforce status/payload consistency.
+
+No database adapter, middleware, Laravel integration, HTTP replay, or storage
+is implemented in this milestone. No exactly-once guarantee is implied.
+Future providers must separately pass real database concurrency, rollback,
+crash/replay and authorization integration tests. See
+[provider contract](../spec/PROVIDER_ARCHITECTURE_V1.md).
