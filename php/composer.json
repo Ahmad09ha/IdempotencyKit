@@ -1,0 +1,25 @@
+{
+    "name": "idempotencykit/php-workspace",
+    "description": "Local development and integration tests for IdempotencyKit PHP packages",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "idempotencykit/postgres": "^0.1@dev"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/*",
+            "options": {
+                "versions": {
+                    "idempotencykit/core": "0.1.x-dev",
+                    "idempotencykit/postgres": "0.1.x-dev"
+                },
+                "symlink": false
+            }
+        },
+        {"packagist.org": false}
+    ]
+}

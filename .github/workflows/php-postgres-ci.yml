@@ -1,0 +1,55 @@
+name: PHP PostgreSQL Integration CI
+
+on:
+  pull_request:
+    paths:
+      - 'php/**'
+      - 'spec/**'
+      - '.github/workflows/php-postgres-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'php/**'
+      - 'spec/**'
+      - '.github/workflows/php-postgres-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  php-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: testpass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      IDEMPOTENCYKIT_TEST_POSTGRES_DSN: pgsql:host=127.0.0.1;port=5432;dbname=postgres
+      IDEMPOTENCYKIT_TEST_POSTGRES_USER: postgres
+      IDEMPOTENCYKIT_TEST_POSTGRES_PASSWORD: testpass
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate PHP provider and install local packages
+        run: |
+          php --version
+          php -r 'if (PHP_VERSION_ID < 80300 || !extension_loaded("pdo_pgsql") || !extension_loaded("mbstring")) exit(1);'
+          composer --working-dir=php/packages/postgres validate --strict --no-check-lock
+          composer --working-dir=php validate --strict --no-check-lock
+          composer --working-dir=php install --no-interaction --no-plugins --no-scripts
+      - name: Lint PHP
+        run: find php -path '*/vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Real PostgreSQL concurrency, replay and crash recovery
+        run: php php/tests/postgres.php
