@@ -63,3 +63,10 @@ The tests require privileges to create/drop the isolated schema, and to
 terminate their own test backend. No Laravel integration, remote service
 atomicity, cross-database transaction, or failover durability guarantee is
 included. See the shared transactional and provider specifications.
+
+The three-runtime interop harness lives in
+typescript/tests/postgres-interop/three-runtime.mjs. The actual PHP, .NET and
+TypeScript providers independently derive scope and fingerprint, replay exact
+persisted bytes and exercise cross-runtime owner fencing and lock contention.
+The CI runs this test against a fresh PostgreSQL 17 service, with no HTTP
+middleware or publication.

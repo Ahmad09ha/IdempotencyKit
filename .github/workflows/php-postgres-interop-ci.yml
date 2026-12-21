@@ -1,0 +1,66 @@
+name: Three Runtime PostgreSQL Interop CI
+
+on:
+  pull_request:
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-postgres-interop-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-postgres-interop-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  interop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: testpass
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      IDEMPOTENCYKIT_TEST_POSTGRES_URL: postgresql://postgres:testpass@127.0.0.1:5432/postgres
+      IDEMPOTENCYKIT_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=testpass
+      IDEMPOTENCYKIT_TEST_POSTGRES_DSN: pgsql:host=127.0.0.1;port=5432;dbname=postgres
+      IDEMPOTENCYKIT_TEST_POSTGRES_USER: postgres
+      IDEMPOTENCYKIT_TEST_POSTGRES_PASSWORD: testpass
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: typescript/.nvmrc
+      - name: Build existing .NET provider and test host
+        run: dotnet build dotnet/tests/IdempotencyKit.Postgres.InteropHost/IdempotencyKit.Postgres.InteropHost.csproj --configuration Release
+      - name: Build TypeScript workspaces
+        working-directory: typescript
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install local PHP packages
+        run: composer --working-dir=php install --no-interaction --no-plugins --no-scripts
+      - name: Three-runtime replay, mismatch, fencing, rollback and lock contention
+        run: node typescript/tests/postgres-interop/three-runtime.mjs
