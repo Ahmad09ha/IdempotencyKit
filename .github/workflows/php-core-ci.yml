@@ -1,0 +1,36 @@
+name: PHP Core Contract CI
+
+on:
+  pull_request:
+    paths:
+      - 'php/**'
+      - 'spec/**'
+      - '.github/workflows/php-core-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'php/**'
+      - 'spec/**'
+      - '.github/workflows/php-core-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  php-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate PHP and Composer package
+        run: |
+          php --version
+          php -r 'if (PHP_VERSION_ID < 80300 || !extension_loaded("mbstring")) exit(1);'
+          composer --working-dir=php/packages/core validate --strict
+          composer --working-dir=php/packages/core install --no-interaction --no-plugins --no-scripts
+      - name: Lint PHP
+        run: find php -path '*/vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Shared contracts and PHP core tests
+        run: php php/tests/core.php

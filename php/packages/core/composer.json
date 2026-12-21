@@ -1,0 +1,15 @@
+{
+    "name": "idempotencykit/core",
+    "description": "Framework-independent IdempotencyKit identity and provider contracts",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "ext-mbstring": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "IdempotencyKit\\Core\\": "src/"
+        }
+    }
+}
