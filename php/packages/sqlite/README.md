@@ -50,8 +50,8 @@ Run from repository root:
 
 Tests create a random temporary local file, run independent worker processes,
 prove rollback, response replay, lease/fencing and busy behavior, and kill
-workers before/after COMMIT. No guarantee of cross-host filesystem locking,
-power-loss behavior, filesystem-full or permission fault parity is made by
-these tests. Separate HTTP authorization, framework integration, physical
-durability testing and direct SQLite three-runtime interoperability remain
-follow-ups.
+workers before/after COMMIT. The separate Three Runtime SQLite Interop CI runs
+13 interoperability scenarios plus real file permission denial and actual
+ENOSPC on an isolated ext4 filesystem, verifying recovery and no partial commit.
+These are not guarantees of cross-host filesystem locking or physical power-loss
+durability. HTTP authorization and framework integration remain follow-ups.

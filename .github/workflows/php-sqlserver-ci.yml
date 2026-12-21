@@ -1,0 +1,56 @@
+name: PHP SQL Server 2022 Integration CI
+
+on:
+  pull_request:
+    paths:
+      - 'php/**'
+      - 'spec/**'
+      - '.github/workflows/php-sqlserver-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'php/**'
+      - 'spec/**'
+      - '.github/workflows/php-sqlserver-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sqlserver-php:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: 'SqlServerTest_Strong!2026'
+          MSSQL_PID: Developer
+        ports: ['1433:1433']
+    env:
+      IDEMPOTENCYKIT_TEST_SQLSERVER_HOST: '127.0.0.1'
+      IDEMPOTENCYKIT_TEST_SQLSERVER_PASSWORD: 'SqlServerTest_Strong!2026'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlsrv, mbstring
+          coverage: none
+      - name: Validate driver and shared migration
+        run: |
+          php --version
+          php -r 'if (PHP_VERSION_ID < 80300 || !extension_loaded("pdo_sqlsrv")) exit(1); echo phpversion("pdo_sqlsrv"), PHP_EOL;'
+          cmp spec/sql/sqlserver/001_idempotencykit_records.sql php/packages/sqlserver/migrations/001_idempotencykit_records.sql
+          composer --working-dir=php/packages/sqlserver validate --strict --no-check-lock
+          composer --working-dir=php/sqlserver-tests validate --strict --no-check-lock
+          composer --working-dir=php/sqlserver-tests install --no-interaction --no-plugins --no-scripts
+      - name: Lint provider and tests
+        run: |
+          find php/packages/sqlserver -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l php/tests/sqlserver.php
+      - name: Real SQL Server integration tests
+        run: php php/tests/sqlserver.php
