@@ -1,0 +1,66 @@
+name: Three Runtime SQLite Interop CI
+
+on:
+  pull_request:
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-sqlite-interop-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-sqlite-interop-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  interop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: typescript/.nvmrc
+      - name: Build existing .NET provider and test host
+        run: dotnet build dotnet/tests/IdempotencyKit.Sqlite.ThreeRuntimeHost/IdempotencyKit.Sqlite.ThreeRuntimeHost.csproj --configuration Release
+      - name: Build TypeScript workspaces
+        working-directory: typescript
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install local PHP packages
+        run: composer --working-dir=php install --no-interaction --no-plugins --no-scripts
+      - name: Three-runtime replay, mismatch, fencing, rollback and lock contention
+        run: node typescript/tests/sqlite-interop/three-runtime.mjs
+      - name: Real file permission denial and recovery
+        run: node php/tests/sqlite-filesystem-faults.mjs permission
+      - name: Real isolated filesystem exhaustion and recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          lab=$(mktemp -d /tmp/idk-full.XXXXXXXX)
+          mkdir "$lab/mount"
+          cleanup() {
+            if mountpoint -q "$lab/mount"; then sudo umount "$lab/mount" || return 1; fi
+            rm -rf "$lab"
+          }
+          trap cleanup EXIT
+          truncate -s 32M "$lab/image.ext4"
+          mkfs.ext4 -q -F -m 0 "$lab/image.ext4"
+          sudo mount -o loop,nosuid,nodev,noexec "$lab/image.ext4" "$lab/mount"
+          sudo chown "$(id -u):$(id -g)" "$lab/mount"
+          test "$(findmnt -n -o FSTYPE --target "$lab/mount")" = ext4
+          IDEMPOTENCYKIT_ISOLATED_FULL=1 node php/tests/sqlite-filesystem-faults.mjs full "$lab/mount"
