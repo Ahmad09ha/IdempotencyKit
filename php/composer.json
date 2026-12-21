@@ -4,7 +4,8 @@
     "type": "project",
     "license": "MIT",
     "require": {
-        "idempotencykit/postgres": "^0.1@dev"
+        "idempotencykit/postgres": "^0.1@dev",
+        "idempotencykit/sqlite": "^0.1@dev"
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
@@ -15,7 +16,8 @@
             "options": {
                 "versions": {
                     "idempotencykit/core": "0.1.x-dev",
-                    "idempotencykit/postgres": "0.1.x-dev"
+                    "idempotencykit/postgres": "0.1.x-dev",
+                    "idempotencykit/sqlite": "0.1.x-dev"
                 },
                 "symlink": false
             }

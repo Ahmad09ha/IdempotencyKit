@@ -1,0 +1,38 @@
+name: PHP SQLite File-backed Integration CI
+
+on:
+  pull_request:
+    paths:
+      - 'php/**'
+      - 'spec/**'
+      - '.github/workflows/php-sqlite-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'php/**'
+      - 'spec/**'
+      - '.github/workflows/php-sqlite-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  php-sqlite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate PHP, driver and shared migration
+        run: |
+          php --version
+          php -r 'if (PHP_VERSION_ID < 80300 || !extension_loaded("pdo_sqlite")) exit(1); echo (new PDO("sqlite::memory:"))->query("SELECT sqlite_version()")->fetchColumn(), PHP_EOL;'
+          cmp spec/sql/sqlite/001_idempotencykit_records.sql php/packages/sqlite/migrations/001_idempotencykit_records.sql
+          composer --working-dir=php/packages/sqlite validate --strict --no-check-lock
+          composer --working-dir=php validate --strict --no-check-lock
+          composer --working-dir=php install --no-interaction --no-plugins --no-scripts
+      - name: Lint PHP
+        run: find php -path '*/vendor' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: SQLite file-backed concurrency, replay, rollback and crash tests
+        run: php php/tests/sqlite.php
