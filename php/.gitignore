@@ -1,2 +1,4 @@
 /packages/*/vendor/
 /packages/*/composer.lock
+/vendor/
+/composer.lock

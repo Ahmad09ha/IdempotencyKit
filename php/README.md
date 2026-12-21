@@ -55,8 +55,15 @@ process-local telemetry. PHP interfaces are synchronous with millisecond
 durations; future drivers own the actual transaction/session and all database
 coordination. Result constructors enforce status/payload consistency.
 
-No database adapter, middleware, Laravel integration, HTTP replay, or storage
-is implemented in this milestone. No exactly-once guarantee is implied.
-Future providers must separately pass real database concurrency, rollback,
+The Core package itself contains no database adapter, middleware, Laravel
+integration, HTTP replay, or storage. No exactly-once guarantee is implied.
+Providers must separately pass real database concurrency, rollback,
 crash/replay and authorization integration tests. See
 [provider contract](../spec/PROVIDER_ARCHITECTURE_V1.md).
+
+## PostgreSQL provider (development)
+
+See [PostgreSQL workspace package](packages/postgres/README.md) for its PDO
+connection contract, migration, real-database tests and failure boundaries.
+The provider reuses the existing shared SQL schema without modification.
+It implements Standard and Transactional modes, not Laravel middleware.
