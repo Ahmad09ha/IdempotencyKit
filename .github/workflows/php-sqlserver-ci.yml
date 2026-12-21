@@ -40,6 +40,21 @@ jobs:
           php-version: '8.3'
           extensions: pdo_sqlsrv, mbstring
           coverage: none
+      - name: Install Microsoft ODBC Driver 18 for SQL Server
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! odbcinst -q -d -n 'ODBC Driver 18 for SQL Server' >/dev/null 2>&1; then
+            if ! apt-cache show msodbcsql18 >/dev/null 2>&1; then
+              package=$(mktemp /tmp/idk-msrepo.XXXXXXXX.deb)
+              curl --fail --silent --show-error --location https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb -o "$package"
+              sudo dpkg -i "$package"
+              rm -f "$package"
+            fi
+            sudo apt-get update
+            sudo ACCEPT_EULA=Y DEBIAN_FRONTEND=noninteractive apt-get install -y msodbcsql18
+          fi
+          odbcinst -q -d -n 'ODBC Driver 18 for SQL Server'
       - name: Validate driver and shared migration
         run: |
           php --version
