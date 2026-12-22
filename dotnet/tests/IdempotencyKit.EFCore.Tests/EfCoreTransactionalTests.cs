@@ -80,6 +80,42 @@ public sealed class EfCoreFixture : IAsyncLifetime
 public sealed class EfCoreTransactionalTests(EfCoreFixture fixture)
     : IClassFixture<EfCoreFixture>
 {
+    private static System.Text.Json.JsonElement Contract() =>
+        System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "orm-transactional-v1.json")));
+
+    [Fact]
+    public async Task SharedOrmTransactionContract()
+    {
+        var contract = Contract();
+        Assert.Equal(1, contract.GetProperty("version").GetInt32());
+        var key = NewKey();
+        int calls = 0;
+        byte[]? body = null;
+        foreach (var attempt in contract.GetProperty("attempts").EnumerateArray())
+        {
+            int quantity = attempt.GetProperty("quantity").GetInt32();
+            var result = await CreateExecutor().ExecuteAsync(key, Fingerprint(quantity), async (context, ct) =>
+            {
+                calls++;
+                var order = new EfOrder { ScopeKeyHash = key, Quantity = quantity };
+                context.Orders.Add(order);
+                await context.SaveChangesAsync(ct);
+                Assert.True(order.Id > 0);
+                return Response(order.Id, quantity);
+            }, TimeSpan.FromMinutes(5));
+            Assert.Equal(attempt.GetProperty("status").GetString(), result.Status.ToString());
+            Assert.Equal(attempt.GetProperty("callbacks").GetInt32(), calls);
+            if (result.Response is { } response)
+            {
+                body ??= response.Body.ToArray();
+                Assert.Equal(body, response.Body.ToArray());
+            }
+        }
+        Assert.Equal(contract.GetProperty("orders").GetInt64(), await CountOrders(key));
+        Assert.Equal(contract.GetProperty("records").GetInt64(), await CountRecords(key));
+    }
+
     private static string NewKey() => RequestIdentityHasher.ComputeScopeKey(
         new IdempotencyRequestScope("efcore-test", "orders.create.v1",
             "user-" + Guid.NewGuid().ToString("N"),
@@ -221,7 +257,7 @@ public sealed class EfCoreTransactionalTests(EfCoreFixture fixture)
         var hash = Fingerprint(7);
         int callbacks = 0;
         var executor = CreateExecutor();
-        var attempts = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
+        var attempts = await Task.WhenAll(Enumerable.Range(0, Contract().GetProperty("concurrentAttempts").GetInt32()).Select(_ =>
             executor.ExecuteAsync(key, hash, async (context, ct) =>
             {
                 Interlocked.Increment(ref callbacks);

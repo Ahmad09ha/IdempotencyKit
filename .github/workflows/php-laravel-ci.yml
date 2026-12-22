@@ -26,6 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         laravel: ['12', '13']
+        eloquent: ['0', '1']
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -53,6 +54,7 @@ jobs:
       IDEMPOTENCYKIT_INTEROP_DOTNET_DB: Host=127.0.0.1;Port=5432;Database=idk_interop;Username=postgres;Password=testpass
       IDEMPOTENCYKIT_INTEROP_PROVIDER: postgres
       IDEMPOTENCYKIT_INTEROP_SQLSERVER_PASSWORD: 'SqlServerTest_Strong!2026'
+      IK_ELOQUENT: ${{ matrix.eloquent }}
       IK_HTTP_LAB: "1"
       IDEMPOTENCYKIT_TEST_POSTGRES_USER: postgres
       IDEMPOTENCYKIT_TEST_POSTGRES_PASSWORD: testpass
@@ -88,6 +90,7 @@ jobs:
           composer --working-dir=../packages/laravel validate --strict --no-check-lock
           composer require "idempotencykit/sqlserver:^0.1@dev" "laravel/framework:^${{ matrix.laravel }}.0" --no-interaction --no-plugins --no-scripts --prefer-dist --no-progress
           php test.php
+          if [[ "$IK_ELOQUENT" == 1 ]]; then php eloquent.php sqlite; fi
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -107,7 +110,7 @@ jobs:
           export IK_LARAVEL_DB_FILE="$RUNNER_TEMP/ik-sqlserver-name"
           for provider in postgres sqlserver; do
             export IDEMPOTENCYKIT_INTEROP_PROVIDER="$provider"
-            echo "Testing $provider"
+            echo "Testing $provider Eloquent=$IK_ELOQUENT"
             php -S 127.0.0.1:18931 php/laravel-tests/router.php > /tmp/ik-php-http.log 2>&1 &
             pid=$!
             trap 'kill "$pid" || true' EXIT
@@ -115,4 +118,5 @@ jobs:
             kill "$pid"
             wait "$pid" || true
             trap - EXIT
+            if [[ "$IK_ELOQUENT" == 1 ]]; then php php/laravel-tests/eloquent.php "$provider"; fi
           done
