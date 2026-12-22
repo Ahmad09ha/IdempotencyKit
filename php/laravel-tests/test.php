@@ -58,8 +58,41 @@ try {
         verify($calls,1,'replay');
         verify($send(user:'bob')->getStatusCode(),201,'separate principal');
         verify($calls,2,'isolation');
+        $app->instance(FixtureTenant::class,static fn()=> 'other-tenant');
+        verify($send()->getStatusCode(),201,'separate tenant');
+        verify($calls,3,'tenant isolation');
+        $app->forgetInstance(FixtureTenant::class);
+        verify($send(extra:['HTTP_X_TENANT'=>'other-tenant'])->getStatusCode(),201,'verified scope');
+        verify($calls,3,'original tenant replay');
+        foreach (['PUT','PATCH'] as $method) {
+            verify($send($method,method:$method)->getStatusCode(),201,'write');
+            verify($send($method,method:$method)->getStatusCode(),201,'write retry');
+        }
+        verify($calls,5,'PUT and PATCH execute once each');
+        $lock=new PDO('sqlite:'.$file);
+        $lock->exec('BEGIN IMMEDIATE');
+        try {
+            verify($send('busy')->getStatusCode(),503,'unavailable storage');
+            verify($calls,5,'no handler during outage');
+        } finally { $lock->exec('ROLLBACK'); }
+        verify($send('busy')->getStatusCode(),201,'storage recovered');
         verify($send('pairs',query:'?a=1&a=2')->getStatusCode(),201,'query');
         verify($send('pairs',query:'?a=2')->getStatusCode(),422,'repeat preserved');
+        $store=$app->make(\IdempotencyKit\Core\IdempotencyStore::class);
+        $scope=\IdempotencyKit\Core\RequestIdentityHasher::computeScopeKey([
+            'namespace'=>'relational-http-crash-test','operationId'=>$mode,'principalId'=>'crash-test-user',
+            'tenantId'=>'crash-test-tenant','clientKey'=>'held']);
+        $fp=\IdempotencyKit\Core\RequestFingerprinter::compute(['method'=>'POST','operationId'=>$mode,
+            'path'=>$path,'bodyJson'=>'{"a":1,"b":2}']);
+        $claim=$store->tryClaim($scope,$fp,60000);
+        $busy=$send('held');
+        verify($busy->getStatusCode(),409,'processing');
+        verify($busy->headers->get('Retry-After'),'1','retry guidance');
+        $store->tryMarkUncertain($scope,$fp,$claim->ownerToken);
+        $unknown=$send('held');
+        verify($unknown->getStatusCode(),409,'uncertain');
+        verify($unknown->headers->has('Retry-After'),false,'uncertain is not retryable');
+        verify($calls,7,'no handler on conflict');
         $before=$db->query('SELECT count(*) FROM orders')->fetchColumn();
         verify($send('fail')->getStatusCode(),503,'failed handler');
         verify($send('fail')->getStatusCode(),$mode==='standard'?409:503,'failure retry');
