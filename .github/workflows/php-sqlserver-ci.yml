@@ -1,0 +1,92 @@
+name: PHP SQL Server 2022 Integration CI
+
+on:
+  pull_request:
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-sqlserver-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-sqlserver-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sqlserver-php:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: 'SqlServerTest_Strong!2026'
+          MSSQL_PID: Developer
+        ports: ['1433:1433']
+    env:
+      IDEMPOTENCYKIT_TEST_SQLSERVER_HOST: '127.0.0.1'
+      IDEMPOTENCYKIT_TEST_SQLSERVER_PASSWORD: 'SqlServerTest_Strong!2026'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlsrv, mbstring
+          coverage: none
+      - name: Install Microsoft ODBC Driver 18 for SQL Server
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! odbcinst -q -d -n 'ODBC Driver 18 for SQL Server' >/dev/null 2>&1; then
+            if ! apt-cache show msodbcsql18 >/dev/null 2>&1; then
+              package=$(mktemp /tmp/idk-msrepo.XXXXXXXX.deb)
+              curl --fail --silent --show-error --location https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb -o "$package"
+              sudo dpkg -i "$package"
+              rm -f "$package"
+            fi
+            sudo apt-get update
+            sudo ACCEPT_EULA=Y DEBIAN_FRONTEND=noninteractive apt-get install -y msodbcsql18
+          fi
+          odbcinst -q -d -n 'ODBC Driver 18 for SQL Server'
+      - name: Validate driver and shared migration
+        run: |
+          php --version
+          php -r 'if (PHP_VERSION_ID < 80300 || !extension_loaded("pdo_sqlsrv")) exit(1); echo phpversion("pdo_sqlsrv"), PHP_EOL;'
+          cmp spec/sql/sqlserver/001_idempotencykit_records.sql php/packages/sqlserver/migrations/001_idempotencykit_records.sql
+          composer --working-dir=php/packages/sqlserver validate --strict --no-check-lock
+          composer --working-dir=php/sqlserver-tests validate --strict --no-check-lock
+          composer --working-dir=php/sqlserver-tests install --no-interaction --no-plugins --no-scripts
+      - name: Lint provider and tests
+        run: |
+          find php/packages/sqlserver -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l php/tests/sqlserver.php
+      - name: Real SQL Server integration tests
+        run: php php/tests/sqlserver.php
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: typescript/.nvmrc
+      - name: Build .NET interop host
+        run: dotnet build dotnet/tests/IdempotencyKit.SqlServer.ThreeRuntimeHost -c Release
+      - name: Build TypeScript providers
+        working-directory: typescript
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Three-runtime SQL Server replay, fencing, rollback and lock contention
+        run: |
+          php -l php/tests/sqlserver-interop.php
+          node typescript/tests/sqlserver-interop/three-runtime.mjs

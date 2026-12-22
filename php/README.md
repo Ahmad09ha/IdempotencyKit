@@ -74,3 +74,10 @@ See [SQLite workspace package](packages/sqlite/README.md). Local file-backed
 WAL/FULL Standard and Transactional implementations, using the byte-identical
 shared migration. Its synchronous, restricted session owns the transaction;
 database-wide busy errors fail closed instead of claiming the key is busy.
+
+## SQL Server provider (development)
+
+See [SQL Server workspace package](packages/sqlserver/README.md) for the
+PDO_SQLSRV connection contract, shared migration, and integration tests.
+Separate Composer workspace avoids requiring the native SQL Server driver
+for the other providers.

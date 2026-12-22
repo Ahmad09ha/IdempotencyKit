@@ -2,3 +2,6 @@
 /packages/*/composer.lock
 /vendor/
 /composer.lock
+
+/sqlserver-tests/vendor/
+/sqlserver-tests/composer.lock
