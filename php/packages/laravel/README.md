@@ -59,4 +59,4 @@ Use stateless routes. Streaming and direct output are unsupported.
 
 CI uses isolated Composer dependencies and synthetic loopback authentication.
 It exercises the Laravel router, guard and Gate, file-backed SQLite, and real
-HTTP traffic against the shared PostgreSQL fixture. Do not deploy the test router.
+HTTP traffic against the shared PostgreSQL and SQL Server fixtures. Do not deploy the test router.
