@@ -4,12 +4,16 @@ on:
   pull_request:
     paths:
       - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
       - 'spec/**'
       - '.github/workflows/php-sqlserver-ci.yml'
   push:
     branches: [main]
     paths:
       - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
       - 'spec/**'
       - '.github/workflows/php-sqlserver-ci.yml'
 
@@ -69,3 +73,20 @@ jobs:
           php -l php/tests/sqlserver.php
       - name: Real SQL Server integration tests
         run: php php/tests/sqlserver.php
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: typescript/.nvmrc
+      - name: Build .NET interop host
+        run: dotnet build dotnet/tests/IdempotencyKit.SqlServer.ThreeRuntimeHost -c Release
+      - name: Build TypeScript providers
+        working-directory: typescript
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Three-runtime SQL Server replay, fencing, rollback and lock contention
+        run: |
+          php -l php/tests/sqlserver-interop.php
+          node typescript/tests/sqlserver-interop/three-runtime.mjs

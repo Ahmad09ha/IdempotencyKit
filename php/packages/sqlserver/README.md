@@ -30,5 +30,6 @@ Response bytes are stored as varbinary(max), with no JSON reserialization.
 
 The separate `php/sqlserver-tests` Composer workspace keeps the optional native
 driver out of the Core/SQLite/PostgreSQL jobs. CI uses a disposable local SQL
-Server 2022 instance. Azure SQL, clustering/failover, and PHP/.NET/TypeScript
-cross-runtime SQL Server validation are not yet certified. No package publication.
+Server 2022 instance. The same CI runs PHP, .NET and TypeScript against a shared disposable database
+for six-direction replay, mismatch, fencing, rollback and real lock contention.
+Azure SQL and clustering/failover have not been tested. No package publication.
