@@ -81,3 +81,9 @@ See [SQL Server workspace package](packages/sqlserver/README.md) for the
 PDO_SQLSRV connection contract, shared migration, and integration tests.
 Separate Composer workspace avoids requiring the native SQL Server driver
 for the other providers.
+
+## HTTP integration (development)
+
+See [HTTP v1](packages/http/README.md) for protected JSON writes and authorized
+replay. Run `php php/tests/http.php` after installing the PHP workspace.
+The PostgreSQL CI harness exercises PHP, ASP.NET Core and NestJS together.

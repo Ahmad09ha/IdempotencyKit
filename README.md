@@ -1,6 +1,6 @@
 # IdempotencyKit
 
-**One HTTP idempotency contract. ASP.NET Core and NestJS implementations; PHP Core, PostgreSQL and SQLite providers in development.**
+**One HTTP idempotency contract. ASP.NET Core and NestJS implementations; PHP HTTP and three PHP database providers in development.**
 
 > **Project status:** Standard-mode HTTP, PostgreSQL/SQL Server 2022/SQLite stores and explicit same-database Transactional APIs, EF Core 10 bridges, and provider-specific ASP.NET Core and NestJS Express endpoints are implemented. Both Orders samples now run a real protected SQLite write. The preview build prepares 11 NuGet and eight npm packages; none have been published. See [getting started](docs/GETTING_STARTED.md), [شرح المشروع بالعربي](docs/WALKTHROUGH_AR.md), [operations](docs/OPERATIONS.md) and [release instructions](docs/RELEASING.md).
 
@@ -28,7 +28,7 @@ There is an important catch: **“the handler ran” and “the result was durab
 
 ## PHP Core (development)
 
-A framework-independent PHP 8.3+ core lives in [`php/`](php/README.md). It consumes the same identity/fingerprint and transactional outcome fixtures as .NET and TypeScript. A native [PDO PostgreSQL provider](php/packages/postgres/README.md) implements Standard and Transactional modes using the shared PostgreSQL migration. A native [PDO SQLite provider](php/packages/sqlite/README.md) implements local file-backed Standard and Transactional modes with the shared SQLite migration. PHP HTTP/Laravel integration and SQL Server are not implemented; no Composer package has been published.
+A framework-independent PHP 8.3+ core lives in [`php/`](php/README.md). It consumes the same identity/fingerprint and transactional outcome fixtures as .NET and TypeScript. A native [PDO PostgreSQL provider](php/packages/postgres/README.md) implements Standard and Transactional modes using the shared PostgreSQL migration. A native [PDO SQLite provider](php/packages/sqlite/README.md) implements local file-backed Standard and Transactional modes with the shared SQLite migration. The [SQL Server provider](php/packages/sqlserver/README.md) uses PDO_SQLSRV. The [PHP HTTP integration](php/packages/http/README.md) supports Standard and Transactional modes. Laravel middleware remains planned. No Composer package has been published.
 
 ## Workspace packages and provider strategy
 

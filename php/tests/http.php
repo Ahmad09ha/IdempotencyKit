@@ -66,6 +66,20 @@ try {
         checkHttp($unknown->statusCode,409,'uncertain');
         checkHttp($unknown->headers,[],'no automatic retry');
         checkHttp($calls,3,'no duplicate');
+        foreach (['PUT','PATCH'] as $method) {
+            $boundary='"'.str_repeat('a',65534).'"';
+            $options=['method'=>$method,'body'=>$boundary];
+            checkHttp($send($method,$options)->statusCode,201,'64 KiB boundary');
+            checkHttp($send($method,$options)->statusCode,201,'write replay');
+        }
+        checkHttp($calls,5,'PUT and PATCH each execute once');
+        $lock=new PDO('sqlite:'.$file);
+        $lock->exec('BEGIN IMMEDIATE');
+        try {
+            checkHttp($send('unavailable')->statusCode,503,'storage unavailable');
+            checkHttp($calls,5,'no execution on storage outage');
+        } finally { $lock->exec('ROLLBACK'); }
+        checkHttp($send('unavailable')->statusCode,201,'recovery after outage');
         $bad=[fn()=>throw new Exception('secret'),fn()=>new StoredHttpResponse(204,'application/json','{}'),
             fn()=>new StoredHttpResponse(201,'application/json','{}',['Location'=>"bad\r\nvalue"]),
             fn()=>new StoredHttpResponse(201,'application/json','"'.str_repeat('a',262143).'"')];
