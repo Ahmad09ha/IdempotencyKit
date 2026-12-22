@@ -1,0 +1,118 @@
+name: Laravel Middleware and Three Runtime Wire CI
+
+on:
+  pull_request:
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-laravel-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-laravel-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  interop:
+    strategy:
+      fail-fast: false
+      matrix:
+        laravel: ['12', '13']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: 'SqlServerTest_Strong!2026'
+          MSSQL_PID: Developer
+        ports: ['1433:1433']
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: idk_interop
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: testpass
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d idk_interop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      IDEMPOTENCYKIT_INTEROP_POSTGRES_URL: postgresql://postgres:testpass@127.0.0.1:5432/idk_interop
+      IDEMPOTENCYKIT_INTEROP_DOTNET_DB: Host=127.0.0.1;Port=5432;Database=idk_interop;Username=postgres;Password=testpass
+      IDEMPOTENCYKIT_INTEROP_PROVIDER: postgres
+      IDEMPOTENCYKIT_INTEROP_SQLSERVER_PASSWORD: 'SqlServerTest_Strong!2026'
+      IK_HTTP_LAB: "1"
+      IDEMPOTENCYKIT_TEST_POSTGRES_USER: postgres
+      IDEMPOTENCYKIT_TEST_POSTGRES_PASSWORD: testpass
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlsrv, mbstring, pdo_pgsql, pdo_sqlite
+          coverage: none
+      - name: Install Microsoft ODBC Driver 18 for SQL Server
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! odbcinst -q -d -n 'ODBC Driver 18 for SQL Server' >/dev/null 2>&1; then
+            if ! apt-cache show msodbcsql18 >/dev/null 2>&1; then
+              package=$(mktemp /tmp/idk-msrepo.XXXXXXXX.deb)
+              curl --fail --silent --show-error --location https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb -o "$package"
+              sudo dpkg -i "$package"
+              rm -f "$package"
+            fi
+            sudo apt-get update
+            sudo ACCEPT_EULA=Y DEBIAN_FRONTEND=noninteractive apt-get install -y msodbcsql18
+          fi
+          odbcinst -q -d -n 'ODBC Driver 18 for SQL Server'
+      - name: Install isolated Laravel workspace and verify middleware
+        working-directory: php/laravel-tests
+        run: |
+          mkdir -p bootstrap/cache
+          composer validate --strict --no-check-lock
+          composer --working-dir=../packages/laravel validate --strict --no-check-lock
+          composer require "idempotencykit/sqlserver:^0.1@dev" "laravel/framework:^${{ matrix.laravel }}.0" --no-interaction --no-plugins --no-scripts --prefer-dist --no-progress
+          php test.php
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: typescript/.nvmrc
+      - name: Build existing .NET provider and test host
+        run: dotnet build dotnet/tests/fixtures/IdempotencyKit.Relational.CrashHost/IdempotencyKit.Relational.CrashHost.csproj --configuration Release
+      - name: Build TypeScript workspaces
+        working-directory: typescript
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Shared Laravel wire tests on PostgreSQL and SQL Server
+        run: |
+          set -euo pipefail
+          export IK_LARAVEL_DB_FILE="$RUNNER_TEMP/ik-sqlserver-name"
+          for provider in postgres sqlserver; do
+            export IDEMPOTENCYKIT_INTEROP_PROVIDER="$provider"
+            echo "Testing $provider"
+            php -S 127.0.0.1:18931 php/laravel-tests/router.php > /tmp/ik-php-http.log 2>&1 &
+            pid=$!
+            trap 'kill "$pid" || true' EXIT
+            node --test --test-name-pattern='Shared HTTP runtimes|24 concurrent|impossible JSON' typescript/tests/relational-interop/shared-http.test.mjs || { cat /tmp/ik-php-http.log; exit 1; }
+            kill "$pid"
+            wait "$pid" || true
+            trap - EXIT
+          done

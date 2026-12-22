@@ -87,3 +87,9 @@ for the other providers.
 See [HTTP v1](packages/http/README.md) for protected JSON writes and authorized
 replay. Run `php php/tests/http.php` after installing the PHP workspace.
 The PostgreSQL CI harness exercises PHP, ASP.NET Core and NestJS together.
+
+## Laravel middleware (development)
+
+See the [Laravel package](packages/laravel/README.md) for service bindings,
+tenant scope, Gate authorization and the transaction session contract.
+The isolated test workspace lives in laravel-tests.

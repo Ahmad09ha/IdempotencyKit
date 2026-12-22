@@ -5,3 +5,7 @@
 
 /sqlserver-tests/vendor/
 /sqlserver-tests/composer.lock
+
+/laravel-tests/vendor/
+/laravel-tests/composer.lock
+/laravel-tests/bootstrap/cache/

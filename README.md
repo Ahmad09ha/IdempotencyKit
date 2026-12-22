@@ -28,7 +28,7 @@ There is an important catch: **“the handler ran” and “the result was durab
 
 ## PHP Core (development)
 
-A framework-independent PHP 8.3+ core lives in [`php/`](php/README.md). It consumes the same identity/fingerprint and transactional outcome fixtures as .NET and TypeScript. A native [PDO PostgreSQL provider](php/packages/postgres/README.md) implements Standard and Transactional modes using the shared PostgreSQL migration. A native [PDO SQLite provider](php/packages/sqlite/README.md) implements local file-backed Standard and Transactional modes with the shared SQLite migration. The [SQL Server provider](php/packages/sqlserver/README.md) uses PDO_SQLSRV. The [PHP HTTP integration](php/packages/http/README.md) supports Standard and Transactional modes. Laravel middleware remains planned. No Composer package has been published.
+A framework-independent PHP 8.3+ core lives in [`php/`](php/README.md). It consumes the same identity/fingerprint and transactional outcome fixtures as .NET and TypeScript. A native [PDO PostgreSQL provider](php/packages/postgres/README.md) implements Standard and Transactional modes using the shared PostgreSQL migration. A native [PDO SQLite provider](php/packages/sqlite/README.md) implements local file-backed Standard and Transactional modes with the shared SQLite migration. The [SQL Server provider](php/packages/sqlserver/README.md) uses PDO_SQLSRV. The [PHP HTTP integration](php/packages/http/README.md) supports Standard and Transactional modes. The [Laravel adapter](php/packages/laravel/README.md) provides route middleware with authentication and Gate checks. No Composer package has been published.
 
 ## Workspace packages and provider strategy
 
