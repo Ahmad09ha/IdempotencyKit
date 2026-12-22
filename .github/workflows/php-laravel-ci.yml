@@ -28,7 +28,7 @@ jobs:
         laravel: ['12', '13']
         eloquent: ['0', '1']
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       sqlserver:
         image: mcr.microsoft.com/mssql/server:2022-latest
@@ -56,6 +56,8 @@ jobs:
       IDEMPOTENCYKIT_INTEROP_SQLSERVER_PASSWORD: 'SqlServerTest_Strong!2026'
       IK_ELOQUENT: ${{ matrix.eloquent }}
       IK_HTTP_LAB: "1"
+      IK_LARAVEL_RECOVERY: "1"
+      IDEMPOTENCYKIT_STRESS: "1"
       IDEMPOTENCYKIT_TEST_POSTGRES_USER: postgres
       IDEMPOTENCYKIT_TEST_POSTGRES_PASSWORD: testpass
     steps:
@@ -104,17 +106,22 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-      - name: Shared Laravel wire tests on PostgreSQL and SQL Server
+      - name: Laravel wire, stress and recovery on all three providers
+        env:
+          PG_SERVICE: ${{ job.services.postgres.id }}
+          SQL_SERVICE: ${{ job.services.sqlserver.id }}
         run: |
           set -euo pipefail
           export IK_LARAVEL_DB_FILE="$RUNNER_TEMP/ik-sqlserver-name"
           for provider in postgres sqlserver; do
             export IDEMPOTENCYKIT_INTEROP_PROVIDER="$provider"
+            export IDEMPOTENCYKIT_OUTAGE_CONTAINER="$PG_SERVICE"
+            if [[ "$provider" == sqlserver ]]; then export IDEMPOTENCYKIT_OUTAGE_CONTAINER="$SQL_SERVICE"; fi
             echo "Testing $provider Eloquent=$IK_ELOQUENT"
             php -S 127.0.0.1:18931 php/laravel-tests/router.php > /tmp/ik-php-http.log 2>&1 &
             pid=$!
             trap 'kill "$pid" || true' EXIT
-            node --test --test-name-pattern='Shared HTTP runtimes|24 concurrent|impossible JSON' typescript/tests/relational-interop/shared-http.test.mjs || { cat /tmp/ik-php-http.log; exit 1; }
+            node --test --test-name-pattern='Shared HTTP runtimes|24 concurrent|impossible JSON|Laravel recovery|actual disposable database' typescript/tests/relational-interop/shared-http.test.mjs || { cat /tmp/ik-php-http.log; exit 1; }
             kill "$pid"
             wait "$pid" || true
             trap - EXIT

@@ -190,8 +190,8 @@ async function readState(key) {
   return { orders, records };
 }
 
-async function assertDurable(key, response) {
-  const { orders, records } = await readState(key);
+async function assertDurable(key, response, state = readState) {
+  const { orders, records } = await state(key);
   assert.equal(orders.length, 1, "Exactly one business write");
   assert.equal(records.length, 1, "Exactly one idempotency row");
   assert.equal(orders[0].id, JSON.parse(response.bytes).id);
@@ -503,6 +503,113 @@ test("exhaust Kestrel connection pool then recover on the same host", {skip:!str
   }
 });
 
+const laravelRecovery = phpBase && process.env.IK_LARAVEL_RECOVERY === "1";
+
+async function laravelLab(engine, file, state) {
+  const workers = [];
+  const runtime = process.env.IK_ELOQUENT === "1" ? "eloquent" : "laravel";
+  const verify = (key, response) => assertDurable(key, response, state);
+  const router = fileURLToPath(new URL("../../../php/laravel-tests/router.php", import.meta.url));
+
+  async function start(window = "") {
+    const address = "127.0.0.1:" + (19000 + workers.length);
+    const child = spawn("php", ["-S", address, router], {
+      env: {...process.env, IK_LARAVEL_PAUSE: window, IK_SQLITE_LAB_FILE: file},
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    const ready = deferred(), blocked = deferred();
+    const exited = new Promise(resolve => child.once("exit", (code, signal) => resolve(signal ?? code)));
+    const host = {base: "http://" + address, pid: child.pid, blocked: blocked.promise,
+      stop() { if (child.exitCode === null && !child.signalCode) child.kill("SIGKILL"); return exited; }};
+    workers.push(host);
+    const lines = createInterface({input: child.stderr});
+    lines.on("line", line => {
+      if (line.includes("Development Server") && line.includes("started")) ready.resolve();
+      if (line.endsWith("IK_LARAVEL_BLOCKED:" + window)) blocked.resolve();
+      if (/Fatal error|Uncaught|Failed to listen/.test(line)) console.error(line);
+    });
+    await bounded(ready.promise, 10000, "PHP host failed to start");
+    return host;
+  }
+
+  try {
+    for (let i = 0; i < 4; i++) await start();
+    const live = workers.slice();
+    const base = live[0].base;
+    for (const window of ["before-commit", "after-commit"]) {
+      const holder = await start(window);
+      const key = newKey();
+      const pending = request(holder.base, key).then(r => ({r}), error => ({error}));
+      await bounded(holder.blocked, 10000, "No Laravel barrier at " + window);
+      let expected;
+      if (window === "before-commit") {
+        const competing = await request(base, key, reordered);
+        if (file) assertUnavailable(competing);
+        else assertConflict(competing);
+      } else {
+        const {orders, records} = await state(key);
+        assert.equal(orders.length, 1);
+        assert.equal(records.length, 1);
+        assert.equal(records[0].state, "completed");
+        expected = {bytes: Buffer.from(records[0].response_body), location: route + "/" + orders[0].id};
+      }
+      assert.equal(await holder.stop(), "SIGKILL");
+      assert.ok((await pending).error, "Killed host delivered HTTP response");
+      if (!expected) {
+        const rolledBack = await state(key);
+        assert.equal(rolledBack.orders.length, 0);
+        assert.equal(rolledBack.records.length, 0);
+      }
+      const result = await retryAfterStorage(file ? base : nestBase, key);
+      if (expected) assertReplay(result, expected);
+      if (!file) assertReplay(await request(dotnetBase, key), result);
+      assertReplay(await request(live[1].base, key, reordered), result);
+      await verify(key, result);
+      console.log("Laravel SIGKILL", engine, runtime, window, "verified");
+    }
+
+    const hot = newKey();
+    const results = await Promise.all(Array.from({length:24}, (_, i) =>
+      requestWithRetry(live[i % live.length].base, hot, i % 2 ? reordered : body)));
+    for (const result of results) assertReplay(result, results[0]);
+    await verify(hot, results[0]);
+
+    let index = 0;
+    await runSustainedHttpStress({
+      provider: engine, runtime, verify,
+      request: (key, kind) => request(live[index++ % live.length].base, key,
+        kind === "changed" ? changed : kind === "reordered" ? reordered : body),
+      readRss: () => live.reduce((sum, host) => sum + readRssMiB(host.pid), 0),
+      memScope: "Four PHP server processes, summed RSS",
+    });
+  } finally {
+    await Promise.all(workers.map(host => host.stop()));
+  }
+}
+
+test("Laravel recovery and sustained relational load", {skip: !laravelRecovery, timeout: 300000},
+  () => laravelLab(provider, "", readState));
+
+test("Laravel recovery and sustained SQLite load", {skip: !laravelRecovery || !pgMode, timeout: 300000}, async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const dir = await mkdtemp(tmpdir() + "/ik-laravel-");
+  const file = dir + "/orders.db";
+  const db = new DatabaseSync(file);
+  try {
+    db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000");
+    db.exec(await readFile(new URL("../../../php/packages/sqlite/migrations/001_idempotencykit_records.sql", import.meta.url), "utf8"));
+    db.exec("CREATE TABLE ik_crash_orders (id TEXT PRIMARY KEY, request_key TEXT NOT NULL, quantity INTEGER NOT NULL)");
+    const orders = db.prepare("SELECT id, quantity FROM ik_crash_orders WHERE request_key=?");
+    const records = db.prepare("SELECT * FROM idempotencykit_records WHERE scope_key_hash=?");
+    await laravelLab("sqlite", file, key => ({orders: orders.all(key), records: records.all(scopeFor(key))}));
+  } finally {
+    db.close();
+    await rm(dir, {recursive:true, force:true});
+  }
+});
+
 test("actual disposable database stop/start: fail closed and same-key recovery", {
   skip:!stress,timeout:240000,
 },async()=>{
@@ -516,6 +623,8 @@ test("actual disposable database stop/start: fail closed and same-key recovery",
   const oldKey=newKey(),original=await request(dotnetBase,oldKey);
   assertCreated(original);
   assertReplay(await request(nestBase,oldKey),original);
+  const phpKeys = laravelRecovery ? [newKey()] : [];
+  if (laravelRecovery) assertReplay(await request(phpBase, oldKey), original);
   const freshDotnet=newKey(),freshNode=newKey(),interrupted=newKey();
   // A live Node transaction has already inserted its order, but has not committed.
   gate={key:interrupted,entered:deferred(),release:deferred()};
@@ -533,9 +642,10 @@ test("actual disposable database stop/start: fail closed and same-key recovery",
     const offline=await Promise.all([
       request(dotnetBase,freshDotnet),request(dotnetBase,oldKey),
       request(nestBase,freshNode),request(nestBase,oldKey),
+      ...phpKeys.flatMap(k => [request(phpBase,k), request(phpBase,oldKey)]),
     ]);
     for(const r of offline)assertUnavailable(r);
-    console.log("IDK_DATABASE_OFFLINE "+provider+" 4/4 fail-closed");
+    console.log("IDK_DATABASE_OFFLINE "+provider+" "+offline.length+" fail-closed");
   }finally{
     gate?.release.resolve();gate=undefined;
     // Start the exact existing CI service; never remove it or create a new DB.
@@ -551,13 +661,15 @@ test("actual disposable database stop/start: fail closed and same-key recovery",
     }catch(e){if(performance.now()>deadline)throw e;await sleep(1000);}
   }
   // Durable proof before any retry: the interrupted transaction rolled back.
-  for(const key of [interrupted,freshDotnet,freshNode]){
+  for(const key of [interrupted,freshDotnet,freshNode,...phpKeys]){
     const state=await readState(key);
     assert.equal(state.orders.length,0);assert.equal(state.records.length,0);
   }
   assertReplay(await retryAfterStorage(dotnetBase,oldKey),original);
   assertReplay(await retryAfterStorage(nestBase,oldKey),original);
+  if (laravelRecovery) assertReplay(await retryAfterStorage(phpBase,oldKey),original);
   for(const [base,other,key] of [
+    ...phpKeys.map(k => [phpBase,nestBase,k]),
     [dotnetBase,nestBase,freshDotnet],[nestBase,dotnetBase,freshNode],[nestBase,dotnetBase,interrupted],
   ]){
     const recovered=await retryAfterStorage(base,key);
@@ -565,7 +677,7 @@ test("actual disposable database stop/start: fail closed and same-key recovery",
     await assertDurable(key,recovered);
   }
   await assertDurable(oldKey,original);
-  console.log("IDK_DATABASE_RECOVERY "+provider+" original replay + 3 safe recoveries");
+  console.log("IDK_DATABASE_RECOVERY "+provider+" original replay + "+(3+phpKeys.length)+" safe recoveries");
 });
 
 test("read-only operational health report classifies live, expired and uncertain records", {skip:!stress,timeout:30000},async()=>{
