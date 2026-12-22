@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "attempts": [
+    {"quantity": 2, "status": "Executed", "callbacks": 1},
+    {"quantity": 2, "status": "Replayed", "callbacks": 1},
+    {"quantity": 3, "status": "FingerprintMismatch", "callbacks": 1}
+  ],
+  "orders": 1,
+  "records": 1,
+  "concurrentAttempts": 12
+}
