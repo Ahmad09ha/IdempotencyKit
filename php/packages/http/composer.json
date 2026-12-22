@@ -1,0 +1,15 @@
+{
+    "name": "idempotencykit/http",
+    "description": "Framework-independent Standard and Transactional HTTP integration for PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "idempotencykit/core": "^0.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "IdempotencyKit\\Http\\": "src/"
+        }
+    }
+}

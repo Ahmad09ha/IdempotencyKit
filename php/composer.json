@@ -5,7 +5,8 @@
     "license": "MIT",
     "require": {
         "idempotencykit/postgres": "^0.1@dev",
-        "idempotencykit/sqlite": "^0.1@dev"
+        "idempotencykit/sqlite": "^0.1@dev",
+        "idempotencykit/http": "^0.1@dev"
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
@@ -17,11 +18,14 @@
                 "versions": {
                     "idempotencykit/core": "0.1.x-dev",
                     "idempotencykit/postgres": "0.1.x-dev",
-                    "idempotencykit/sqlite": "0.1.x-dev"
+                    "idempotencykit/sqlite": "0.1.x-dev",
+                    "idempotencykit/http": "0.1.x-dev"
                 },
                 "symlink": false
             }
         },
-        {"packagist.org": false}
+        {
+            "packagist.org": false
+        }
     ]
 }
