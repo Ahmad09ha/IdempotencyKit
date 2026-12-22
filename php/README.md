@@ -1,4 +1,9 @@
-# PHP Core (development)
+# IdempotencyKit for PHP (development)
+
+See the [six-package Composer preflight](../docs/PHP_PACKAGIST.md) for versioning,
+driver requirements and isolated installation checks.
+
+## Core
 
 Framework-independent PHP implementation of the IdempotencyKit v1 core. This is
 source code only; no Composer/Packagist publication is included. PHP 8.3+ and

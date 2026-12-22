@@ -4,7 +4,7 @@ Native PDO PostgreSQL provider. PHP 8.3+, 64-bit PHP, mbstring, PDO and
 pdo_pgsql. No external runtime Composer dependency except the sibling
 idempotencykit/core package. Not published.
 
-Apply the shared migration in spec/sql/postgres/001_idempotencykit_records.sql
+Apply the shared migration in `migrations/001_idempotencykit_records.sql`
 through a managed migration tool. Use PostgreSQL 15+ on an authoritative
 writable primary. No automatic schema changes are performed by the provider.
 

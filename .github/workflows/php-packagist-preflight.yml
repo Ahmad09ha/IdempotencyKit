@@ -1,0 +1,60 @@
+name: PHP Composer preflight (no publish)
+
+on:
+  pull_request:
+    paths: ['php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
+  push:
+    branches: [main]
+    paths: ['php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+        laravel: ['12', '13']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '${{ matrix.php }}'
+          extensions: pdo_sqlsrv, pdo_pgsql, pdo_sqlite, mbstring, zip
+          coverage: none
+      - name: Install Microsoft ODBC Driver 18 for SQL Server
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! odbcinst -q -d -n 'ODBC Driver 18 for SQL Server' >/dev/null 2>&1; then
+            if ! apt-cache show msodbcsql18 >/dev/null 2>&1; then
+              package=$(mktemp /tmp/idk-msrepo.XXXXXXXX.deb)
+              curl --fail --silent --show-error --location https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb -o "$package"
+              sudo dpkg -i "$package"
+              rm -f "$package"
+            fi
+            sudo apt-get update
+            sudo ACCEPT_EULA=Y DEBIAN_FRONTEND=noninteractive apt-get install -y msodbcsql18
+          fi
+          odbcinst -q -d -n 'ODBC Driver 18 for SQL Server'
+
+      - name: Verify isolated preview and stable dependency resolution
+        run: |
+          php --version
+          composer --version
+          python3 php/tools/package_preflight.py '${{ matrix.laravel }}' 0.1.0-beta.1
+          python3 php/tools/package_preflight.py '${{ matrix.laravel }}' 0.1.0
+      - name: Read public name metadata without registering packages
+        if: matrix.php == '8.3' && matrix.laravel == '12'
+        run: |
+          for name in core postgres sqlite sqlserver http laravel; do
+            status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "https://packagist.org/packages/idempotencykit/$name.json" || true)
+            echo "Packagist idempotencykit/$name HTTP $status"
+            if [ "$status" != 404 ]; then echo "::warning::Review registry status for $name before release"; fi
+          done

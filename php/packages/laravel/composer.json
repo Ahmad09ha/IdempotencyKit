@@ -5,9 +5,36 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "php-64bit": "*",
+        "idempotencykit/core": "^0.1",
         "idempotencykit/http": "^0.1",
         "laravel/framework": "^12.0 || ^13.0"
     },
-    "autoload": {"psr-4": {"IdempotencyKit\\Laravel\\": "src/"}},
-    "extra": {"laravel": {"providers": ["IdempotencyKit\\Laravel\\IdempotencyServiceProvider"]}}
+    "autoload": {
+        "psr-4": {
+            "IdempotencyKit\\Laravel\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "IdempotencyKit\\Laravel\\IdempotencyServiceProvider"
+            ]
+        }
+    },
+    "suggest": {
+        "idempotencykit/postgres": "Storage provider for Standard and Transactional routes",
+        "idempotencykit/sqlite": "Storage provider for Standard and Transactional routes",
+        "idempotencykit/sqlserver": "Storage provider for Standard and Transactional routes"
+    },
+    "homepage": "https://github.com/Ahmad09ha/IdempotencyKit",
+    "support": {
+        "issues": "https://github.com/Ahmad09ha/IdempotencyKit/issues",
+        "source": "https://github.com/Ahmad09ha/IdempotencyKit/tree/main/php/packages/laravel"
+    },
+    "keywords": [
+        "idempotency",
+        "idempotencykit",
+        "laravel"
+    ]
 }

@@ -14,5 +14,15 @@
         "psr-4": {
             "IdempotencyKit\\Sqlite\\": "src/"
         }
-    }
+    },
+    "homepage": "https://github.com/Ahmad09ha/IdempotencyKit",
+    "support": {
+        "issues": "https://github.com/Ahmad09ha/IdempotencyKit/issues",
+        "source": "https://github.com/Ahmad09ha/IdempotencyKit/tree/main/php/packages/sqlite"
+    },
+    "keywords": [
+        "idempotency",
+        "idempotencykit",
+        "sqlite"
+    ]
 }
