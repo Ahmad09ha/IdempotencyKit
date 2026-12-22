@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createInterface } from "node:readline";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { runHttpBaseline, readRssMiB } from "../support/http-performance-baseline.mjs";
@@ -48,7 +48,7 @@ const hostDll = fileURLToPath(new URL(
   import.meta.url,
 ));
 let pool, app, dotnetBase, nestBase, dotnetConnection, runningHost, gate;
-const phpBase = pgMode && process.env.IK_HTTP_LAB === "1" ? "http://127.0.0.1:18931" : null;
+const phpBase = process.env.IK_HTTP_LAB === "1" ? "http://127.0.0.1:18931" : null;
 const bases = () => phpBase ? [dotnetBase, nestBase, phpBase] : [dotnetBase, nestBase];
 const hosts = new Set();
 const newKey = () => "interop-" + randomUUID();
@@ -268,6 +268,7 @@ before(async () => {
     const password = process.env.IDEMPOTENCYKIT_INTEROP_SQLSERVER_PASSWORD;
     assert.ok(password);
     const db = "idk_interop_" + randomUUID().replaceAll("-", "");
+    if (phpBase) await writeFile(process.env.IK_LARAVEL_DB_FILE, db, { flag: "wx", mode: 0o600 });
     const config = { server: "127.0.0.1", port: 1433, user: "sa", password,
       options: { encrypt: true, trustServerCertificate: true },
       pool: { max: poolLimit, min: 0, ...(stress && { acquireTimeoutMillis: 3000 }) }, connectionTimeout: 3000, requestTimeout: 15000 };
