@@ -1,0 +1,82 @@
+name: Laravel Middleware and Three Runtime Wire CI
+
+on:
+  pull_request:
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-laravel-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'php/**'
+      - 'dotnet/**'
+      - 'typescript/**'
+      - 'spec/**'
+      - '.github/workflows/php-laravel-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  interop:
+    strategy:
+      fail-fast: false
+      matrix:
+        laravel: ['12', '13']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: idk_interop
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: testpass
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d idk_interop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      IDEMPOTENCYKIT_INTEROP_POSTGRES_URL: postgresql://postgres:testpass@127.0.0.1:5432/idk_interop
+      IDEMPOTENCYKIT_INTEROP_DOTNET_DB: Host=127.0.0.1;Port=5432;Database=idk_interop;Username=postgres;Password=testpass
+      IDEMPOTENCYKIT_INTEROP_PROVIDER: postgres
+      IK_HTTP_LAB: "1"
+      IDEMPOTENCYKIT_TEST_POSTGRES_USER: postgres
+      IDEMPOTENCYKIT_TEST_POSTGRES_PASSWORD: testpass
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install isolated Laravel workspace and verify middleware
+        working-directory: php/laravel-tests
+        run: |
+          mkdir -p bootstrap/cache
+          composer validate --strict --no-check-lock
+          composer --working-dir=../packages/laravel validate --strict --no-check-lock
+          composer require "laravel/framework:^${{ matrix.laravel }}.0" --no-interaction --no-plugins --no-scripts --prefer-dist --no-progress
+          php test.php
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: typescript/.nvmrc
+      - name: Build existing .NET provider and test host
+        run: dotnet build dotnet/tests/fixtures/IdempotencyKit.Relational.CrashHost/IdempotencyKit.Relational.CrashHost.csproj --configuration Release
+      - name: Build TypeScript workspaces
+        working-directory: typescript
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Shared wire replay, mismatch, unauthorized retries, concurrency and rollback
+        run: |
+          set -euo pipefail
+          php -S 127.0.0.1:18931 php/laravel-tests/router.php > /tmp/ik-php-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          node --test --test-name-pattern='Shared HTTP runtimes|24 concurrent|impossible JSON' typescript/tests/relational-interop/shared-http.test.mjs || { cat /tmp/ik-php-http.log; exit 1; }
