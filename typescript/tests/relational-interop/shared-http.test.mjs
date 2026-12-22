@@ -48,6 +48,8 @@ const hostDll = fileURLToPath(new URL(
   import.meta.url,
 ));
 let pool, app, dotnetBase, nestBase, dotnetConnection, runningHost, gate;
+const phpBase = pgMode && process.env.IK_HTTP_LAB === "1" ? "http://127.0.0.1:18931" : null;
+const bases = () => phpBase ? [dotnetBase, nestBase, phpBase] : [dotnetBase, nestBase];
 const hosts = new Set();
 const newKey = () => "interop-" + randomUUID();
 
@@ -313,8 +315,8 @@ after(async () => {
   finally { if (pool) await (pgMode ? pool.end() : pool.close()); }
 }, { timeout: 30000 });
 
-test("ASP.NET -> NestJS and NestJS -> ASP.NET replay exact bytes, headers and canonical fingerprints", { timeout: 60000 }, async () => {
-  for (const [first, second] of [[dotnetBase, nestBase], [nestBase, dotnetBase]]) {
+test("Shared HTTP runtimes replay exact bytes, headers and canonical fingerprints", { timeout: 60000 }, async () => {
+  for (const [first, second] of bases().flatMap(a => bases().filter(b => a !== b).map(b => [a,b]))) {
     const key = newKey();
     const original = await request(first, key);
     assertCreated(original);
@@ -385,7 +387,7 @@ test("Kestrel dies after COMMIT; NestJS replays the original stored result", { t
 test("24 concurrent mixed-framework requests produce one committed result", { timeout: 120000 }, async () => {
   const key = newKey();
   const results = await Promise.all(Array.from({ length: 24 }, (_, i) =>
-    requestWithRetry(i % 2 ? nestBase : dotnetBase, key, i % 2 ? reordered : body),
+    requestWithRetry(bases()[i % bases().length], key, i % 2 ? reordered : body),
   ));
   for (const result of results) assertReplay(result, results[0]);
   await assertDurable(key, results[0]);
@@ -607,7 +609,7 @@ test("read-only operational health report classifies live, expired and uncertain
 });
 
 test("impossible JSON wire statuses and nonportable headers fail before HTTP commit", {timeout:60000},async()=>{
-  for(const base of [dotnetBase,nestBase]){
+  for(const base of bases()){
     for(const fixtureResponse of [204,205,206,"unicode"]){
       const k=newKey(),raw=JSON.stringify({quantity:2,productId:50,fixtureResponse});
       assertUnavailable(await request(base,k,raw));
