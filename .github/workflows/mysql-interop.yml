@@ -10,7 +10,7 @@ permissions:
 jobs:
   providers:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +52,7 @@ jobs:
           npm install --prefix typescript/providers/mysql --ignore-scripts --no-audit --no-fund
           npm audit --prefix typescript/providers/mysql --omit=dev --audit-level=moderate
           npm run build --prefix typescript/providers/mysql
+          node --test typescript/providers/mysql/queue.test.mjs
           cmp spec/sql/mysql/001_idempotencykit_records.sql php/packages/mysql/migrations/001_idempotencykit_records.sql
           composer --working-dir=php/packages/mysql validate --strict --no-check-lock
           composer --working-dir=php/mysql-tests install --no-interaction --no-plugins --no-scripts
@@ -60,6 +61,12 @@ jobs:
           IK_MYSQL_LAB: '1'
         run: node typescript/providers/mysql/interop.mjs
 
+      - name: EF Core shared ORM contract
+        env:
+          IK_MYSQL_LAB: '1'
+        run: |
+          dotnet build dotnet/tests/fixtures/MySqlEfHost -c Release -warnaserror:NU1902,NU1903,NU1904
+          dotnet dotnet/tests/fixtures/MySqlEfHost/bin/Release/net10.0/MySqlEfHost.dll
       - name: Install Laravel fixture and exercise generated keys and rollback
         env:
           IK_MYSQL_LAB: '1'
@@ -77,6 +84,7 @@ jobs:
           IK_LARAVEL_RECOVERY: '1'
           IDEMPOTENCYKIT_INTEROP_PROVIDER: mysql
           IDEMPOTENCYKIT_STRESS: '1'
+          IDEMPOTENCYKIT_SOAK_SECONDS: '60'
           IDEMPOTENCYKIT_OUTAGE_CONTAINER: ${{ job.services.db.id }}
         run: |
           set -euo pipefail

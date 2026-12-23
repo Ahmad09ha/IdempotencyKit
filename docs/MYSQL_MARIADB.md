@@ -60,6 +60,34 @@ before another query can run. Call save explicitly for generated IDs needed
 in a response. Track deferred models through the session. Ordinary writes
 on the application's default connection remain independent.
 
+## Bounded transaction admission in Node
+
+Use a shared executor and one queue per dedicated pool. For example, use
+`new MySqlTransactionalExecutor(pool, 1000, new MySqlTransactionQueue(8, 128, 3000))`
+with a mysql2 pool configured with connectionLimit 8 and waitForConnections
+false. At most eight attempts enter connection checkout. Up to 128 more wait
+in FIFO order for at most three seconds. Excess and expired attempts fail
+before checkout. The HTTP adapter maps the failure to 503. Retry with the
+same key. This timeout only governs admission, not SQL or commit.
+
+The queue is optional. Standard-mode calls and unrelated consumers of the
+same pool bypass it. Reserve capacity or use a dedicated pool. The snapshot
+reports active attempts and pending waiters, not physical driver connections.
+
+## EF Core 10
+
+The development bridge in dotnet/providers/IdempotencyKit.EntityFrameworkCore.MySql
+takes a MySqlTransactionalExecutor and a factory creating a new DbContext on
+the supplied MySqlConnector connection. Configure the database dialect for the
+target instance and disable automatic retry strategies. The bridge enlists
+the context in the existing transaction, checks its identity and saves pending
+changes before recording the response. Save explicitly to obtain generated
+IDs before forming the response. Never control the transaction in the callback.
+
+The bridge depends on EF Core Relational. The disposable integration host uses
+Microting.EntityFrameworkCore.MySql 10.0.16 and MySqlConnector 2.6.2 solely
+for compatibility testing. These tests do not certify other EF drivers.
+
 ## Verification
 
 The [isolated workflow](../.github/workflows/mysql-interop.yml) builds the
@@ -75,3 +103,8 @@ path with Eloquent. Both Laravel majors also execute the direct Eloquent
 contract. The lab uses dedicated CI service containers for database stop/start.
 The PostgreSQL and SQL Server operational-report queries are provider-specific
 and excluded here. The HTTP tests use MySqlConnector directly for .NET.
+
+The InnoDB CI matrix also exercises a 60-second soak per runtime at 16
+concurrent requests. The Node stress test requires zero transport failures
+and zero 503s during its 8, 32 and 128 concurrency windows. Deliberate pool
+exhaustion and database interruption remain separate failure tests.

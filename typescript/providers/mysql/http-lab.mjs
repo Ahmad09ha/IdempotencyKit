@@ -1,5 +1,5 @@
 import mysql from "mysql2/promise";
-export { MySqlTransactionalExecutor, MySqlIdempotencyStore } from "./dist/index.js";
+export { MySqlTransactionQueue, MySqlTransactionalExecutor, MySqlIdempotencyStore } from "./dist/index.js";
 export { MySqlTransactionalHttpModule, MySqlTransactionalHttpService } from "./dist/nestjs/index.js";
 
 export function createLabPool(limit) {

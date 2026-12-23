@@ -33,6 +33,7 @@ const mysql = provider === "mysql" ? await import("../../providers/mysql/http-la
 const pgMode = provider === "postgres";
 const stress = process.env.IDEMPOTENCYKIT_STRESS === "1";
 const poolLimit = stress ? 8 : 20;
+const admission = mysql ? new mysql.MySqlTransactionQueue(poolLimit, 128, 3000) : null;
 const scopeNamespace = "relational-http-crash-test";
 const operationId = "create-order";
 const subject = "crash-test-user";
@@ -311,7 +312,7 @@ before(async () => {
     await pool.request().query("CREATE TABLE dbo.ik_crash_orders (id varchar(32) PRIMARY KEY, request_key varchar(100) NOT NULL, quantity int NOT NULL)");
   }
   if(stress) dotnetConnection += pgMode ? ";Maximum Pool Size=8;Timeout=3" : ";Max Pool Size=8;Connect Timeout=3";
-  const executor = mysql ? new mysql.MySqlTransactionalExecutor(pool, 1000) : pgMode ? new PostgresTransactionalExecutor(pool, 300) :
+  const executor = mysql ? new mysql.MySqlTransactionalExecutor(pool, 1000, admission) : pgMode ? new PostgresTransactionalExecutor(pool, 300) :
     new SqlServerTransactionalExecutor(pool, 300);
   class FixtureModule {}
   const standardImports = [], controllers = [Orders];
@@ -478,12 +479,20 @@ test("sustained three-level HTTP load across each runtime", {skip:!stress,timeou
     ["dotnet",dotnetBase,runningHost.pid,"Kestrel process RSS"],
     ["node",nestBase,process.pid,"NestJS + test/load-client process RSS"],
   ]){
-    await runSustainedHttpStress({provider,runtime,
+    const stressResult = await runSustainedHttpStress({provider,runtime,
       request:(k,kind)=>request(base,k,kind==="changed"?changed:kind==="reordered"?reordered:body),
       verify:assertDurable,readRss:()=>readRssMiB(pid),memScope,
-      readPool:runtime==="node" && !mysql?()=>pgMode?
+      readPool:runtime==="node" && mysql ? () => admission.snapshot() :
+        runtime==="node"?()=>pgMode?
         {total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount}:
         {size:pool.size,available:pool.available,borrowed:pool.borrowed,pending:pool.pending}:()=>null});
+    if (mysql && runtime === "node") {
+      assert.deepEqual(admission.snapshot(), {active:0, waiting:0});
+      for (const report of stressResult.reports) {
+        assert.equal(report.statuses.transport ?? 0, 0);
+        assert.equal(report.statuses[503] ?? 0, 0, "Unexpected refusal under bounded load");
+      }
+    }
   }
 });
 
@@ -644,19 +653,21 @@ async function laravelLab(engine, file, state) {
     await verify(hot, results[0]);
 
     let index = 0;
-    await runSustainedHttpStress({
+    const options = {
       provider: engine, runtime, verify,
       request: (key, kind) => request(live[index++ % live.length].base, key,
         kind === "changed" ? changed : kind === "reordered" ? reordered : body),
       readRss: () => live.reduce((sum, host) => sum + readRssMiB(host.pid), 0),
       memScope: "Four PHP server processes, summed RSS",
-    });
+    };
+    await runSustainedHttpStress(options);
+    if (mysql && soakSeconds()) await runHttpSoak(options);
   } finally {
     await Promise.all(workers.map(host => host.stop()));
   }
 }
 
-test("Laravel recovery and sustained relational load", {skip: !laravelRecovery, timeout: 300000},
+test("Laravel recovery and sustained relational load", {skip: !laravelRecovery, timeout: 650000},
   () => laravelLab(provider, "", readState));
 
 test("Laravel recovery and sustained SQLite load", {skip: !laravelRecovery || !pgMode, timeout: 300000}, async () => {
@@ -811,11 +822,16 @@ test("time-bounded soak with sampled memory and drained pools", {skip:soakSecond
     ["dotnet",dotnetBase,runningHost.pid,"Kestrel process RSS"],
     ["node",nestBase,process.pid,"NestJS + test/load-client process RSS"],
   ]){
-    await runHttpSoak({provider,runtime,
+    const soak = await runHttpSoak({provider,runtime,
       request:(k,kind)=>request(base,k,kind==="changed"?changed:kind==="reordered"?reordered:body),
       verify:assertDurable,readRss:()=>readRssMiB(pid),memScope,
-      readPool:runtime==="node" && !mysql?()=>pgMode?
+      readPool:runtime==="node" && mysql ? () => admission.snapshot() :
+        runtime==="node"?()=>pgMode?
         {total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount}:
         {size:pool.size,available:pool.available,borrowed:pool.borrowed,pending:pool.pending}:()=>null});
+    if (mysql && runtime === "node") {
+      assert.equal(soak.report.statuses[503] ?? 0, 0);
+      assert.deepEqual(admission.snapshot(), {active:0, waiting:0});
+    }
   }
 });

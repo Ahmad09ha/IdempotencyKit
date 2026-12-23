@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../providers/IdempotencyKit.EntityFrameworkCore.MySql/IdempotencyKit.EntityFrameworkCore.MySql.csproj" />
+    <PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="10.0.16" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+  </ItemGroup>
+</Project>
