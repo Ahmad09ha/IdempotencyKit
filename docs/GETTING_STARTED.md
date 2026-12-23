@@ -1,6 +1,11 @@
 # Getting Started
 
-**Start here:** [Provider quick-start matrix](QUICK_START.md) for all six framework/provider combinations, packages, migrations, actual test commands and retry handling. All packages are currently unpublished preview artifacts.
+[Pick a runtime and provider](QUICK_START.md) or start with the [PHP and Laravel installation guide](../php/README.md). For a local experiment, run either Orders demo and send the same request twice.
+
+```bash
+git clone https://github.com/Ahmad09ha/IdempotencyKit.git
+cd IdempotencyKit
+```
 
 ## Run the Orders demos
 
@@ -42,7 +47,7 @@ Repeat it with the same key and payload: both the original and replay return `20
 An isolated test database can be started with Docker:
 
 ~~~bash
-docker run --rm --name idempotencykit-test -e POSTGRES_PASSWORD=testpass -p 5432:5432 -d postgres:17
+docker run --rm --name idempotencykit-test -e POSTGRES_PASSWORD=testpass -p 127.0.0.1:5432:5432 -d postgres:17
 ~~~
 
 Apply the migration with PostgreSQL's `psql` (from the repository root):

@@ -1,4 +1,6 @@
-# PHP Composer release preparation
+# PHP package verification
+
+For installation, see the [Composer guide](../php/README.md) and [Packagist catalog](https://packagist.org/packages/idempotencykit/). This page describes maintainer checks.
 
 The seven libraries under `php/packages` are the release units. The workspace and
 test projects are private development tools. The preflight runs in temporary
@@ -21,7 +23,7 @@ The four copies must match the shared specification byte for byte.
 
 ## Candidate versions
 
-The PHP preview candidate is `0.1.0-beta.1`. The stable `0.1.0` case only
+The PHP beta version is `0.1.0-beta.1`. The stable `0.1.0` case only
 simulates future resolution. Neither version has been released by this check.
 Composer derives package versions from VCS tags. Internal constraints stay at
 `^0.1` (below 0.2.0). The local workspaces retain `0.1.x-dev` path aliases.
@@ -51,7 +53,9 @@ compatible releases and does not certify every historical patch.
 
 The [delivery workflow](RELEASING.md#packagist) verifies every split against tracked source files. The preflight remains read-only.
 
-## Before a separately authorized publication
+## First distribution of a package
+
+All seven packages are now published at `v0.1.0-beta.1`. The steps below document the initial bootstrap. The first-push workflow requires empty destinations. Preserve existing tags and use a new version for subsequent releases.
 
 1. Confirm Packagist vendor ownership and all seven names. A public 404 only
    indicates missing public metadata at check time.

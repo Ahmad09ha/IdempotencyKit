@@ -1,8 +1,24 @@
-# IdempotencyKit PostgreSQL for PHP (development)
+# idempotencykit/postgres
+
+Coordinate retries on PostgreSQL using PDO and a shared records table.
+
+[Packagist catalog](https://packagist.org/packages/idempotencykit/) · [Source and issues](https://github.com/Ahmad09ha/IdempotencyKit) · [PHP guide](https://github.com/Ahmad09ha/IdempotencyKit/blob/main/php/README.md)
+
+## Install
+
+Use PHP 8.3+ with mbstring. Pin each beta dependency explicitly in the consuming project.
+
+```sh
+composer require idempotencykit/core:0.1.0-beta.1 idempotencykit/postgres:0.1.0-beta.1
+```
+
+The installed migration is `vendor/idempotencykit/postgres/migrations/001_idempotencykit_records.sql`. Apply it once before serving requests.
+
+## Integration
 
 Native PDO PostgreSQL provider. PHP 8.3+, 64-bit PHP, mbstring, PDO and
 pdo_pgsql. No external runtime Composer dependency except the sibling
-idempotencykit/core package. Not published.
+idempotencykit/core package.
 
 Apply the shared migration in `migrations/001_idempotencykit_records.sql`
 through a managed migration tool. Use PostgreSQL 15+ on an authoritative
@@ -69,4 +85,4 @@ typescript/tests/postgres-interop/three-runtime.mjs. The actual PHP, .NET and
 TypeScript providers independently derive scope and fingerprint, replay exact
 persisted bytes and exercise cross-runtime owner fencing and lock contention.
 The CI runs this test against a fresh PostgreSQL 17 service, with no HTTP
-middleware or publication.
+middleware.

@@ -1,10 +1,25 @@
-# IdempotencyKit SQLite for PHP (development)
+# idempotencykit/sqlite
+
+Coordinate retries on a single host using a local SQLite file.
+
+[Packagist catalog](https://packagist.org/packages/idempotencykit/) · [Source and issues](https://github.com/Ahmad09ha/IdempotencyKit) · [PHP guide](https://github.com/Ahmad09ha/IdempotencyKit/blob/main/php/README.md)
+
+## Install
+
+Use PHP 8.3+ with mbstring. Pin each beta dependency explicitly in the consuming project.
+
+```sh
+composer require idempotencykit/core:0.1.0-beta.1 idempotencykit/sqlite:0.1.0-beta.1
+```
+
+The installed migration is `vendor/idempotencykit/sqlite/migrations/001_idempotencykit_records.sql`. Apply it once before serving requests.
+
+## Integration
 
 Native PDO SQLite provider for local file-backed databases, PHP 8.3+ 64-bit,
 pdo_sqlite, mbstring (Core), SQLite 3.42+ (shared millisecond SQL). No remote,
 network-shared, in-memory or URI database configuration is supported. The
 caller must ensure the filesystem is local and supports SQLite WAL locking.
-No package has been published.
 
 Initialize or apply the shared migration explicitly; request operations must
 not implicitly create a new file or run DDL.
@@ -54,4 +69,4 @@ workers before/after COMMIT. The separate Three Runtime SQLite Interop CI runs
 13 interoperability scenarios plus real file permission denial and actual
 ENOSPC on an isolated ext4 filesystem, verifying recovery and no partial commit.
 These are not guarantees of cross-host filesystem locking or physical power-loss
-durability. HTTP authorization and framework integration remain follow-ups.
+durability. For authorization and replay, add the HTTP or Laravel integration.

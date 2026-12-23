@@ -1,8 +1,8 @@
-# MySQL and MariaDB development providers
+# MySQL and MariaDB with InnoDB
 
 The shared InnoDB schema supports Standard and Transactional mode across
 .NET 10, TypeScript on Node 24 and PHP 8.3+ (64-bit). The integration matrix
-targets MySQL 8.4 and MariaDB 11.4. The expanded preview builds local archives only. The protected publication inventories remain unchanged.
+targets MySQL 8.4 and MariaDB 11.4. See the [PHP package](../php/packages/mysql/README.md) for installation and the [provider matrix](QUICK_START.md) for .NET and Node.
 
 Apply [the migration](../spec/sql/mysql/001_idempotencykit_records.sql)
 once on the writable primary using a migration identity. Verify existing

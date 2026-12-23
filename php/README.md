@@ -1,104 +1,57 @@
-# IdempotencyKit for PHP (development)
+# IdempotencyKit for PHP
 
-See the [seven-package Composer preflight](../docs/PHP_PACKAGIST.md) for versioning,
-driver requirements and isolated installation checks.
+Start with PHP 8.3+ and mbstring. For database providers use 64-bit PHP, PDO and the driver for your database. [Browse releases on Packagist](https://packagist.org/packages/idempotencykit/).
 
-## Core
+## Install with Composer
 
-Framework-independent PHP implementation of the IdempotencyKit v1 core. This is
-source code only; no Composer/Packagist publication is included. PHP 8.3+ and
-mbstring are required (no third-party runtime packages).
+All seven packages are published on Packagist at `v0.1.0-beta.1`. Choose one database driver. MySQL and MariaDB share the `mysql` package.
 
-## Run
+In a new directory, install Core to try the [request identity example](packages/core/README.md). Core computes keys and fingerprints. Persistent replay requires storage and an integration.
 
-From the repository root:
+```sh
+composer require idempotencykit/core:0.1.0-beta.1
+```
+
+For a standalone PHP HTTP endpoint backed by PostgreSQL:
+
+```sh
+composer require idempotencykit/core:0.1.0-beta.1 idempotencykit/http:0.1.0-beta.1 idempotencykit/postgres:0.1.0-beta.1
+```
+
+For Laravel 12 or 13 with MySQL or MariaDB:
+
+```sh
+composer require idempotencykit/core:0.1.0-beta.1 idempotencykit/http:0.1.0-beta.1 idempotencykit/laravel:0.1.0-beta.1 idempotencykit/mysql:0.1.0-beta.1
+```
+
+Explicit beta pins allow these packages without changing the entire project's minimum stability. After installation, run `composer show "idempotencykit/*"` to inspect the resolved versions.
+
+## Connect the components
+
+| Integration guide | When to use it | Setup | Packagist |
+| --- | --- | --- | --- |
+| [core](packages/core/README.md) | Custom integrations | Compute the scope from a trusted principal and tenant | [idempotencykit/core](https://packagist.org/packages/idempotencykit/core) |
+| [http](packages/http/README.md) | Framework-independent JSON endpoints | Authenticate and authorize every request before replay | [idempotencykit/http](https://packagist.org/packages/idempotencykit/http) |
+| [postgres](packages/postgres/README.md) | PostgreSQL | pdo_pgsql | [idempotencykit/postgres](https://packagist.org/packages/idempotencykit/postgres) |
+| [mysql](packages/mysql/README.md) | MySQL or MariaDB | pdo_mysql and InnoDB | [idempotencykit/mysql](https://packagist.org/packages/idempotencykit/mysql) |
+| [sqlite](packages/sqlite/README.md) | Local single-host file | pdo_sqlite, SQLite 3.42+, WAL | [idempotencykit/sqlite](https://packagist.org/packages/idempotencykit/sqlite) |
+| [sqlserver](packages/sqlserver/README.md) | SQL Server | pdo_sqlsrv and a compatible ODBC driver | [idempotencykit/sqlserver](https://packagist.org/packages/idempotencykit/sqlserver) |
+| [laravel](packages/laravel/README.md) | Laravel middleware and Eloquent | Bind the provider, set IDEMPOTENCYKIT_NAMESPACE and define the route Gate | [idempotencykit/laravel](https://packagist.org/packages/idempotencykit/laravel) |
+
+1. Apply `vendor/idempotencykit/<provider>/migrations/001_idempotencykit_records.sql` to the writable business database. For SQLite follow the file initialization instructions.
+2. Choose Standard mode for a claim and recorded response, or Transactional mode for a write and response committed on one supplied session.
+3. Send the same `Idempotency-Key` and JSON on retries. Check that the second call returns the stored response and that there is only one business row. Change the body with the same key to test HTTP 422.
+4. Keep completed records longer than the retry window. Reconcile uncertain operations before repeating side effects. [Operations guide](../docs/OPERATIONS.md).
+
+## Run the source tests
+
+From the [monorepo](https://github.com/Ahmad09ha/IdempotencyKit) root:
 
 ```sh
 composer --working-dir=php/packages/core install
 php php/tests/core.php
+composer --working-dir=php install
+php php/tests/http.php
 ```
 
-The tests consume the original shared `spec/test-vectors/fingerprint-v1.json`
-and `spec/fixtures/transactional-provider-v1.json` directly. The latter verifies
-outcome contracts, not database behavior.
-
-## Example
-
-```php
-require 'php/packages/core/vendor/autoload.php';
-
-use IdempotencyKit\Core\RequestIdentityHasher;
-use IdempotencyKit\Core\RequestFingerprinter;
-
-$scopeKey = RequestIdentityHasher::computeScopeKey([
-    'namespace' => 'orders-api',
-    'operationId' => 'orders.create.v1',
-    'principalId' => 'user-25', // authenticated server-side identity
-    'tenantId' => 'tenant-10', // authenticated server-side tenancy
-    'clientKey' => 'order-abc-123',
-]);
-
-$fingerprint = RequestFingerprinter::compute([
-    'method' => 'POST',
-    'operationId' => 'orders.create.v1',
-    'path' => '/orders',
-    'query' => [],
-    'bodyJson' => '{"productId":50,"quantity":2}', // original request text
-]);
-```
-
-See [IK-CJSON/1](../spec/IDENTITY_AND_FINGERPRINT.md) for hashing semantics,
-limits and trusted scope requirements. PHP uses a bounded parser retaining raw
-decimal tokens and UTF-16BE byte ordering; native JSON decoding is restricted
-to validated string tokens. No Unicode normalization is applied. Blank scope
-checks reject whitespace including U+0085 and U+FEFF (conservative union of
-.NET and JS whitespace rules); the parser enforces a maximum of 32 containers.
-
-The Core exposes state and result enums, binary-safe response DTO, Standard-mode
-store and provider-neutral Transactional-mode executor interfaces, and bounded
-process-local telemetry. PHP interfaces are synchronous with millisecond
-durations; future drivers own the actual transaction/session and all database
-coordination. Result constructors enforce status/payload consistency.
-
-The Core package itself contains no database adapter, middleware, Laravel
-integration, HTTP replay, or storage. No exactly-once guarantee is implied.
-Providers must separately pass real database concurrency, rollback,
-crash/replay and authorization integration tests. See
-[provider contract](../spec/PROVIDER_ARCHITECTURE_V1.md).
-
-## PostgreSQL provider (development)
-
-See [PostgreSQL workspace package](packages/postgres/README.md) for its PDO
-connection contract, migration, real-database tests and failure boundaries.
-The provider reuses the existing shared SQL schema without modification.
-It implements Standard and Transactional modes, not Laravel middleware.
-
-## SQLite provider (development)
-
-See [SQLite workspace package](packages/sqlite/README.md). Local file-backed
-WAL/FULL Standard and Transactional implementations, using the byte-identical
-shared migration. Its synchronous, restricted session owns the transaction;
-database-wide busy errors fail closed instead of claiming the key is busy.
-
-## SQL Server provider (development)
-
-See [SQL Server workspace package](packages/sqlserver/README.md) for the
-PDO_SQLSRV connection contract, shared migration, and integration tests.
-Separate Composer workspace avoids requiring the native SQL Server driver
-for the other providers.
-
-## HTTP integration (development)
-
-See [HTTP v1](packages/http/README.md) for protected JSON writes and authorized
-replay. Run `php php/tests/http.php` after installing the PHP workspace.
-The PostgreSQL CI harness exercises PHP, ASP.NET Core and NestJS together.
-
-## Laravel middleware (development)
-
-See the [Laravel package](packages/laravel/README.md) for service bindings,
-tenant scope, Gate authorization and the transaction session contract.
-The isolated test workspace lives in laravel-tests.
-
-## MySQL and MariaDB
-
-Use [idempotencykit/mysql](packages/mysql/README.md) with PDO MySQL and InnoDB.
+The workspace requires the PostgreSQL and SQLite extensions. See [Composer verification](../docs/PHP_PACKAGIST.md), [shared identity rules](../spec/IDENTITY_AND_FINGERPRINT.md) and [provider contracts](../spec/PROVIDER_ARCHITECTURE_V1.md).
