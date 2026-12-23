@@ -7,7 +7,7 @@ use IdempotencyKit\SqlServer\SqlServerTransactionSession;
 use Illuminate\Http\{Request,Response};
 
 if (PHP_SAPI !== 'cli-server' || getenv('IK_HTTP_LAB') !== '1'
-    || ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1' || $_SERVER['REQUEST_URI'] !== '/orders') {
+    || ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1' || !in_array($_SERVER['REQUEST_URI'], ['/orders', '/quotes'], true)) {
     http_response_code(404);
     exit;
 }
@@ -38,6 +38,13 @@ final class WireOrder extends TransactionalModel
 
 if (getenv('IK_ELOQUENT') === '1') $executor = new EloquentTransactionalExecutor($executor);
 $app=fixtureApp(null,$executor);
+if (getenv('IDEMPOTENCYKIT_INTEROP_PROVIDER') === 'mysql' && !getenv('IK_SQLITE_LAB_FILE')) {
+    $app->bind(\IdempotencyKit\Core\IdempotencyStore::class,
+        static fn() => new \IdempotencyKit\MySql\MySqlIdempotencyStore($connect()));
+    $app['router']->post('/quotes', static fn() => new Response(
+        json_encode(['id'=>bin2hex(random_bytes(16))], JSON_THROW_ON_ERROR), 201, ['Content-Type'=>'application/json']
+    ))->middleware('idempotency:create-quote,orders.create,standard');
+}
 $app['router']->post('/orders',static function(Request $request) {
     $pdo=$request->attributes->get(IdempotencyMiddleware::SESSION);
     $data=json_decode($request->getContent(),true,512,JSON_THROW_ON_ERROR);

@@ -2,8 +2,7 @@
 
 The shared InnoDB schema supports Standard and Transactional mode across
 .NET 10, TypeScript on Node 24 and PHP 8.3+ (64-bit). The integration matrix
-targets MySQL 8.4 and MariaDB 11.4. These are development sources. The
-published package lists, HTTP adapters and ORM integrations are unchanged.
+targets MySQL 8.4 and MariaDB 11.4. These are development sources. They remain outside the current release inventories.
 
 Apply [the migration](../spec/sql/mysql/001_idempotencykit_records.sql)
 once on the writable primary using a migration identity. Verify existing
@@ -36,6 +35,31 @@ completion and recovery reads to the same authoritative database.
   effects need their own coordination. The stored response is limited to
   256 KiB of valid JSON with portable replay headers.
 
+## HTTP integration
+
+Configure the same service namespace, operation ID, trusted tenant and
+principal on every host that should share keys. Authenticate and authorize
+before returning a stored response. Use a single mode per operation.
+
+| Framework | Standard | Transactional |
+| --- | --- | --- |
+| ASP.NET Core | Register MySqlIdempotencyStore as IIdempotencyStore and use WithIdempotency after UseIdempotencyKit | Register MySqlDataSource, call AddMySqlTransactionalIdempotency and MapMySqlTransactionalPost |
+| NestJS Express | Pass MySqlIdempotencyStore to IdempotencyKitModule.forRoot and decorate the guarded handler with Idempotent | Register MySqlTransactionalHttpModule.forRoot with an executor and resolveCaller, then call MySqlTransactionalHttpService.handleExpress with raw body capture enabled |
+| Laravel 12 and 13 | Bind IdempotencyStore to a request-scoped MySqlIdempotencyStore | Bind TransactionalIdempotencyExecutor to MySqlTransactionalExecutor and use the session attribute on the authenticated transactional route |
+
+The ASP.NET Core adapter lives under dotnet/providers. Build the TypeScript
+workspace before compiling the private MySQL provider. The NestJS entry
+point is dist/nestjs/index.js. Applications supply their own guards and
+authorization checks. The synthetic headers in the loopback test lab are
+only for tests.
+
+For Eloquent, wrap the PHP executor in EloquentTransactionalExecutor and use
+dedicated TransactionalModel subclasses bound through the supplied session.
+A single auto-increment insert obtains its generated key from that same PDO
+before another query can run. Call save explicitly for generated IDs needed
+in a response. Track deferred models through the session. Ordinary writes
+on the application's default connection remain independent.
+
 ## Verification
 
 The [isolated workflow](../.github/workflows/mysql-interop.yml) builds the
@@ -44,3 +68,10 @@ and a local Composer path fixture. The three workers exercise the same server
 and [transactional outcome fixture](../spec/fixtures/transactional-provider-v1.json).
 The lab uses disposable loopback databases and synthetic credentials. It creates
 test tables and deliberately induces contention. Never target application data.
+
+The shared HTTP suite runs on real Kestrel, NestJS Express and Laravel hosts.
+Each database runs the Laravel 12 HTTP path with native PDO and the Laravel 13
+path with Eloquent. Both Laravel majors also execute the direct Eloquent
+contract. The lab uses dedicated CI service containers for database stop/start.
+The PostgreSQL and SQL Server operational-report queries are provider-specific
+and excluded here. The HTTP tests use MySqlConnector directly for .NET.

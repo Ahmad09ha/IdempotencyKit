@@ -61,6 +61,7 @@ public static class RelationalCrashFixture
         {
             if (Environment.GetEnvironmentVariable("IK_MYSQL_LAB") != "1") return 2;
             builder.Services.AddSingleton<MySqlDataSource>(_ => new MySqlDataSourceBuilder(connectionString).Build());
+            builder.Services.AddSingleton<IIdempotencyStore, IdempotencyKit.MySql.MySqlIdempotencyStore>();
             builder.Services.AddMySqlTransactionalIdempotency(TimeSpan.FromSeconds(1));
         }
         else
@@ -80,6 +81,12 @@ public static class RelationalCrashFixture
         }
         app.UseAuthentication();
         app.UseAuthorization();
+        if (provider == "mysql")
+        {
+            app.UseIdempotencyKit();
+            app.MapPost("/quotes", () => Results.Json(new { id = Guid.NewGuid().ToString("N") }, statusCode: 201))
+                .RequireAuthorization().WithIdempotency("create-quote");
+        }
         if (provider == "postgres")
             app.MapTransactionalPost(Route, Operation,
                 (http, body, db, tx, ct) => InsertOrderAsync(http, body, db, tx, stage, ct));

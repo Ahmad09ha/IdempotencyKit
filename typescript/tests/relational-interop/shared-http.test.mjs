@@ -18,6 +18,7 @@ import sql from "mssql";
 import {
   Controller, Post, Module, Inject, Injectable, Req, Res, UseGuards, UnauthorizedException, ForbiddenException,
 } from "@nestjs/common";
+import { IdempotencyKitModule, Idempotent } from "@idempotencykit/nestjs";
 import { NestFactory } from "@nestjs/core";
 import { computeScopeKey, computeRequestFingerprint } from "@idempotencykit/core";
 import { PostgresTransactionalExecutor, PostgresIdempotencyStore } from "@idempotencykit/postgres";
@@ -313,10 +314,26 @@ before(async () => {
   const executor = mysql ? new mysql.MySqlTransactionalExecutor(pool, 1000) : pgMode ? new PostgresTransactionalExecutor(pool, 300) :
     new SqlServerTransactionalExecutor(pool, 300);
   class FixtureModule {}
-  Module({ imports: [HttpModule.forRoot({
+  const standardImports = [], controllers = [Orders];
+  if (mysql) {
+    class Quotes {
+      create() { return {id:randomUUID().replaceAll("-", "")}; }
+    }
+    Controller("quotes")(Quotes);
+    UseGuards(TestAuth)(Quotes);
+    const descriptor = Object.getOwnPropertyDescriptor(Quotes.prototype, "create");
+    Post()(Quotes.prototype, "create", descriptor);
+    Idempotent("create-quote")(Quotes.prototype, "create", descriptor);
+    controllers.push(Quotes);
+    standardImports.push(IdempotencyKitModule.forRoot({
+      namespace:scopeNamespace, store:new mysql.MySqlIdempotencyStore(pool),
+      resolveCaller:req => ({principalId:req.user.id, tenantId:req.user.tenantId}),
+    }));
+  }
+  Module({ imports: [...standardImports, HttpModule.forRoot({
     namespace: scopeNamespace, executor, retentionMs: 3600000,
     resolveCaller: req => ({ principalId: req.user.id, tenantId: req.user.tenantId }),
-  })], controllers: [Orders] })(FixtureModule);
+  })], controllers })(FixtureModule);
   app = await NestFactory.create(FixtureModule, { rawBody: true, logger: false });
   await app.listen(0, "127.0.0.1");
   nestBase = "http://127.0.0.1:" + app.getHttpServer().address().port;
@@ -330,6 +347,32 @@ after(async () => {
   try { await app?.close(); }
   finally { if (pool) await (pgMode || mysql ? pool.end() : pool.close()); }
 }, { timeout: 30000 });
+
+test("MySQL Standard mode replays across every framework pair", {skip:!mysql, timeout:60000}, async () => {
+  async function quote(base, key, raw, auth=true) {
+    const headers = {"Content-Type":"application/json","Idempotency-Key":key};
+    if (auth) headers["X-Test-User"] = subject;
+    const result = await fetch(base + "/quotes", {method:"POST", body:raw, headers, signal:AbortSignal.timeout(10000)});
+    return {status:result.status, bytes:await result.text()};
+  }
+  for (const first of bases()) {
+    const key = newKey();
+    const original = await quote(first,key,body);
+    assert.equal(original.status,201,original.bytes);
+    assert.match(JSON.parse(original.bytes).id,/^[a-f0-9]{32}$/);
+    for (const second of bases().filter(base => base !== first)) {
+      assert.deepEqual(await quote(second,key,reordered),original);
+      assert.equal((await quote(second,key,changed)).status,422);
+      assert.equal((await quote(second,key,body,false)).status,401);
+    }
+    const scope = computeScopeKey({namespace:scopeNamespace, operationId:"create-quote",
+      principalId:subject, tenantId:tenant, clientKey:key});
+    const [rows] = await pool.execute("SELECT state,response_body FROM idempotencykit_records WHERE scope_key_hash=?", [scope]);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].state,"completed");
+    assert.equal(rows[0].response_body.toString(),original.bytes);
+  }
+});
 
 test("Shared HTTP runtimes replay exact bytes, headers and canonical fingerprints", { timeout: 60000 }, async () => {
   for (const [first, second] of bases().flatMap(a => bases().filter(b => a !== b).map(b => [a,b]))) {
