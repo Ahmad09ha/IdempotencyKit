@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <IsPackable>false</IsPackable>
-    <Description>MySQL Standard-mode store and atomic same-transaction business operation executor.</Description>
+    <IsPackable>true</IsPackable>
+    <Description>MySQL and MariaDB Standard-mode store and atomic same-transaction business operation executor.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MySqlConnector" Version="2.6.1" />

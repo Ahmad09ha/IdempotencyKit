@@ -1,4 +1,4 @@
-"""Check six Composer distributions in temporary directories without publishing."""
+"""Check seven Composer distributions in temporary directories without publishing."""
 import hashlib
 import json
 from pathlib import Path
@@ -11,10 +11,10 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = ROOT / "php/packages"
 EDGES = {
-    "core": [], "postgres": ["core"], "sqlserver": ["core"], "sqlite": ["core"],
+    "core": [], "mysql": ["core"], "postgres": ["core"], "sqlserver": ["core"], "sqlite": ["core"],
     "http": ["core"], "laravel": ["core", "http"],
 }
-DRIVERS = {"postgres": "pgsql", "sqlserver": "sqlsrv", "sqlite": "sqlite"}
+DRIVERS = {"mysql": "mysql", "postgres": "pgsql", "sqlserver": "sqlsrv", "sqlite": "sqlite"}
 PREFIX = "idempotencykit/"
 
 
@@ -42,6 +42,8 @@ def package(directory, name, version):
             assert dep in required
         migration = "001_idempotencykit_records.sql"
         assert (source / "migrations" / migration).read_bytes() == (ROOT / "spec/sql" / name / migration).read_bytes()
+    if name == "mysql":
+        assert required["ext-pdo_mysql"] == "*"
     if name == "laravel":
         assert metadata["extra"]["laravel"]["providers"] == [r"IdempotencyKit\Laravel\IdempotencyServiceProvider"]
         assert (source / "config/idempotencykit.php").is_file()
@@ -107,7 +109,7 @@ def verify(directory, framework, candidate):
     for key in ("core", "http", *DRIVERS):
         dest = consumer(directory, packages, key, [key], [key, *EDGES[key]])
         if key in DRIVERS:
-            namespace = {"postgres": "Postgres", "sqlserver": "SqlServer", "sqlite": "Sqlite"}[key]
+            namespace = {"mysql": "MySql", "postgres": "Postgres", "sqlserver": "SqlServer", "sqlite": "Sqlite"}[key]
             run(dest, "php", "-r", r'require "vendor/autoload.php"; if (!class_exists('
                 + "IdempotencyKit\\" + namespace + "\\" + namespace + "TransactionalExecutor::class)) exit(1);")
     consumer(directory, packages, "framework-only", ["laravel"], ["core", "http", "laravel"], framework)

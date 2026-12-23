@@ -1,6 +1,6 @@
 # IdempotencyKit for PHP (development)
 
-See the [six-package Composer preflight](../docs/PHP_PACKAGIST.md) for versioning,
+See the [seven-package Composer preflight](../docs/PHP_PACKAGIST.md) for versioning,
 driver requirements and isolated installation checks.
 
 ## Core
@@ -98,3 +98,7 @@ The PostgreSQL CI harness exercises PHP, ASP.NET Core and NestJS together.
 See the [Laravel package](packages/laravel/README.md) for service bindings,
 tenant scope, Gate authorization and the transaction session contract.
 The isolated test workspace lives in laravel-tests.
+
+## MySQL and MariaDB
+
+Use [idempotencykit/mysql](packages/mysql/README.md) with PDO MySQL and InnoDB.

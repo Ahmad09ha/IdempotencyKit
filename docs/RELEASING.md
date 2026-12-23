@@ -1,6 +1,11 @@
 # Build, verify and publish IdempotencyKit
 
-This repository produces **11 NuGet packages for .NET 10** and **eight npm packages for Node 24 (ES modules)**. NestJS HTTP packages target NestJS 12 on Express. Select just the library and provider you use; do not publish the root workspace or either Orders sample. The first candidate version is `0.1.0-preview.1`, not a stable release.
+The current release automation covers **11 NuGet packages for .NET 10** and **eight npm packages for Node 24 (ES modules)**. NestJS HTTP packages target NestJS 12 on Express. Select just the library and provider you use; do not publish the root workspace or either Orders sample. The first candidate version is `0.1.0-preview.1`, not a stable release.
+
+The [expanded InnoDB compatibility checks](MYSQL_MARIADB.md#local-package-verification)
+prepare 14 NuGet, nine npm and seven Composer packages locally. The protected
+publication lists have not been expanded. Confirm registry ownership, review
+the additional artifacts and approve any release separately.
 
 ## 1. Preview without publishing
 

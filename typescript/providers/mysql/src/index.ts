@@ -1,3 +1,4 @@
+/// <reference types="node" preserve="true" />
 import { MySqlTransactionQueue } from "./transaction-queue.js";
 export { MySqlTransactionQueue };
 import { randomUUID } from "node:crypto";
