@@ -1,121 +1,81 @@
-name: npm Publishing - Protected Preflight (No Publish)
-
-# PRs test the same build without credentials. Only a manual run on main
-# enters the existing npm-release approval environment. Neither path can stage
-# or publish; enabling registry writes requires a separate reviewed change.
+name: Protected npm preview
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/publish-npm.yml'
-      - 'typescript/**'
-      - 'LICENSE'
-      - 'docs/RELEASING.md'
   workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [verify-only, stage-preview]
+        default: verify-only
+        required: true
+      run_id:
+        description: Successful main InnoDB review run ID
+        type: string
+        required: true
+      inventory_sha256:
+        description: SHA-256 of reviewed inventory.json
+        type: string
+        required: true
+      package:
+        description: One exact package ID from the inventory
+        type: string
+        required: true
+      confirmation:
+        description: "For writes only, enter STAGE 0.1.0-preview.2 <exact package ID>"
+        type: string
+        required: false
 
-permissions:
-  contents: read
-
+permissions: {}
 concurrency:
-  group: npm-publishing-preflight-${{ github.ref }}
+  group: protected-npm-preview
   cancel-in-progress: false
 
 jobs:
   prepare:
-    name: Build and verify eight npm release candidates
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: typescript
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: typescript/.nvmrc
-      - name: Record toolchain
-        run: |
-          node --version
-          npm --version
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
-      - run: npm run pack:smoke
-        env:
-          IDEMPOTENCYKIT_PACK_OUTPUT: ../artifacts/npm
-      - name: Verify archive identity, preview publish defaults, license and hashes
-        working-directory: .
-        run: |
-          python3 - <<'PY'
-          import hashlib, json, os, re, tarfile
-          from pathlib import Path
-          from xml.etree import ElementTree as ET
-
-          root = Path("artifacts/npm")
-          names = {"core", "postgres", "sqlserver", "sqlite", "nestjs",
-                   "nestjs-postgres", "nestjs-sqlserver", "nestjs-sqlite"}
-          expected = {"@idempotencykit/" + name for name in names}
-          version = ET.parse("dotnet/src/Directory.Build.props").findtext(".//Version")
-          assert re.fullmatch(r"\d+\.\d+\.\d+-preview\.\d+", version or "")
-          license_text = Path("LICENSE").read_bytes()
-          assert license_text.startswith(b"MIT License\n")
-          for path in ("typescript/package.json", "typescript/apps/orders-api/package.json"):
-              assert json.loads(Path(path).read_text())["private"] is True, path
-          expected_config = {"access": "public", "tag": "next", "registry": "https://registry.npmjs.org/"}
-          seen = set()
-          records = []
-          for path in sorted(root.glob("*.tgz")):
-              with tarfile.open(path, "r:gz") as archive:
-                  manifest = json.load(archive.extractfile("package/package.json"))
-                  name = manifest["name"]
-                  assert name in expected and name not in seen, name
-                  assert manifest["version"] == version, name
-                  assert manifest.get("private", False) is False, name
-                  assert manifest.get("publishConfig") == expected_config, name
-                  assert manifest["license"] == "MIT", name
-                  assert archive.extractfile("package/LICENSE").read() == license_text, name
-                  assert manifest["repository"]["url"] == "git+https://github.com/Ahmad09ha/IdempotencyKit.git", name
-                  seen.add(name)
-                  records.append({"name": name, "version": version, "file": path.name,
-                                  "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
-          assert seen == expected and len(records) == 8
-          (root / "SHA256SUMS").write_text("".join(
-              f"{r['sha256']}  {r['file']}\n" for r in records))
-          (root / "npm-preflight.json").write_text(json.dumps({
-              "source_sha": os.environ["GITHUB_SHA"], "version": version,
-              "purpose": "release-candidate-no-publish", "packages": records
-          }, indent=2) + "\n")
-          print(f"Verified {len(records)} candidate npm archives, version {version}, MIT and source identity.")
-          PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: npm-publishing-preflight
-          path: artifacts/npm/
-          if-no-files-found: error
-
-  protected-review:
-    name: Review checksums in npm-release (no registry access)
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'Ahmad09ha/IdempotencyKit' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Ahmad09ha/IdempotencyKit' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/select-release.yml
+    with:
+      kind: npm
+      run_id: ${{ inputs.run_id }}
+      inventory_sha256: ${{ inputs.inventory_sha256 }}
+      package: ${{ inputs.package }}
+  deliver:
+    if: inputs.mode == 'stage-preview' && inputs.confirmation == format('STAGE 0.1.0-preview.2 {0}', inputs.package)
     needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     environment: npm-release
-    permissions: {}
+    permissions:
+      id-token: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: npm-publishing-preflight
-          path: reviewed
-      - name: Confirm reviewed artifacts match the preflight
-        working-directory: reviewed
+          name: selected-${{ github.run_attempt }}
+          path: payload
+      - name: Recheck confirmation, exact file set and verified hashes
+        working-directory: payload
+        env:
+          ENABLED_SHA: ${{ vars.APPROVED_RELEASE_SHA }}
+          EXPECTED: ${{ needs.prepare.outputs.digest }}
+          CONFIRM: ${{ inputs.confirmation }}
+          PACKAGE: ${{ inputs.package }}
         run: |
-          sha256sum --check SHA256SUMS
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          report = json.loads(Path("npm-preflight.json").read_text())
-          assert report["source_sha"] == os.environ["GITHUB_SHA"]
-          assert report["purpose"] == "release-candidate-no-publish"
-          assert len(report["packages"]) == 8
-          print("Protected review completed. No registry authentication, staging, or publication.")
-          PY
+          set -euo pipefail
+          [[ "$ENABLED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$CONFIRM" == "STAGE 0.1.0-preview.2 $PACKAGE" && "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          [[ -z "$(find selected -type l -print -quit)" ]]
+          (cd selected && find . -type f -print0 | sort -z | xargs -0 sha256sum) > actual
+          [[ "$(sha256sum actual | cut -d ' ' -f1)" == "$EXPECTED" ]]
+          cat actual
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Stage one package for subsequent human approval
+        run: |
+          set -euo pipefail
+          files=(payload/selected/*.tgz)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          npm install --global npm@11.15.0 --ignore-scripts --no-audit --no-fund
+          npm stage publish "${files[0]}" --registry=https://registry.npmjs.org/ --access public --tag next --ignore-scripts

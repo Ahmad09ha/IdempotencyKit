@@ -1,0 +1,68 @@
+name: Select one reviewed package
+on:
+  workflow_call:
+    inputs:
+      kind: {type: string, required: true}
+      run_id: {type: string, required: true}
+      inventory_sha256: {type: string, required: true}
+      package: {type: string, required: true}
+    outputs:
+      digest:
+        value: ${{ jobs.select.outputs.digest }}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  select:
+    if: github.repository == 'Ahmad09ha/IdempotencyKit' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.select.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Require successful main build at the current commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          KIND: ${{ inputs.kind }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/build.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          run = json.loads((Path(os.environ["RUNNER_TEMP"]) / "build.json").read_text())
+          workflow = "php-packagist-preflight" if os.environ["KIND"] == "packagist" else "mysql-preview"
+          assert run["path"] == f".github/workflows/{workflow}.yml"
+          assert run["repository"]["full_name"] == run["head_repository"]["full_name"] == os.environ["GITHUB_REPOSITORY"]
+          assert run["head_sha"] == os.environ["GITHUB_SHA"] and run["head_branch"] == "main"
+          assert run["event"] in ("push", "workflow_dispatch") and run["conclusion"] == "success"
+          PY
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: review-${{ inputs.kind }}-${{ github.sha }}
+          path: reviewed
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify all archives and select one
+        id: select
+        env:
+          KIND: ${{ inputs.kind }}
+          APPROVED: ${{ inputs.inventory_sha256 }}
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release-gate.py "$KIND" reviewed "$GITHUB_SHA" "$APPROVED" "$PACKAGE" selected --check-registry
+          (cd selected && find . -type f -print0 | sort -z | xargs -0 sha256sum) > checksums
+          echo "digest=$(sha256sum checksums | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: selected-${{ github.run_attempt }}
+          path: |
+            selected/
+            checksums
+          if-no-files-found: error
+          retention-days: 1

@@ -1,0 +1,23 @@
+name: Release workflow validation
+on:
+  pull_request:
+    paths: ['.github/workflows/**', 'scripts/*release-*.py']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/**', 'scripts/*release-*.py']
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate manual release workflows and their embedded shell
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
+          "$(go env GOPATH)/bin/actionlint" .github/workflows/{publish-*,select-release,release-validation}.yml
+      - name: Test approval checks without credentials or registry access
+        run: python3 scripts/test-release-approval.py

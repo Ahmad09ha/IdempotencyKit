@@ -1,5 +1,6 @@
 name: InnoDB package compatibility (no publish)
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -65,6 +66,7 @@ jobs:
           folder="$RUNNER_TEMP/nuget"
           if [[ "${{ matrix.platform }}" == npm ]]; then folder="$RUNNER_TEMP/npm-preview"; fi
           python3 scripts/preview-inventory.py "${{ matrix.platform }}" "$folder" "$GITHUB_SHA" 0.1.0-preview.2
+          python3 scripts/test-release-gate.py "${{ matrix.platform }}" "$folder" "$GITHUB_SHA"
           (cd "$folder" && sha256sum -c SHA256SUMS)
           echo "folder=$folder" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
