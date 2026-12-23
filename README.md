@@ -6,6 +6,8 @@ An order is committed, but the connection drops before the client receives `201 
 
 [Quick start](docs/QUICK_START.md) · [Run the Orders demo](docs/GETTING_STARTED.md) · [شرح بالعربي](docs/WALKTHROUGH_AR.md) · [Guarantees](spec/GUARANTEES.md) · [MIT](LICENSE)
 
+**PHP release** · All seven [Composer packages](https://packagist.org/packages/idempotencykit/) are available at `v0.1.0-beta.1`. Start with the [PHP install commands](php/README.md#install-with-composer) or the [Laravel guide](php/packages/laravel/README.md).
+
 ## Pick your stack
 
 | Application | Start here | Storage |

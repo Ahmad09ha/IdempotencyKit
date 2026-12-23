@@ -4,6 +4,8 @@ Start with PHP 8.3+ and mbstring. For database providers use 64-bit PHP, PDO and
 
 ## Install with Composer
 
+All seven packages are published on Packagist at `v0.1.0-beta.1`. Choose one database driver. MySQL and MariaDB share the `mysql` package.
+
 In a new directory, install Core to try the [request identity example](packages/core/README.md). Core computes keys and fingerprints. Persistent replay requires storage and an integration.
 
 ```sh
@@ -16,25 +18,25 @@ For a standalone PHP HTTP endpoint backed by PostgreSQL:
 composer require idempotencykit/core:0.1.0-beta.1 idempotencykit/http:0.1.0-beta.1 idempotencykit/postgres:0.1.0-beta.1
 ```
 
-For Laravel 12 or 13 with MySQL or MariaDB, when all four packages appear in the catalog:
+For Laravel 12 or 13 with MySQL or MariaDB:
 
 ```sh
 composer require idempotencykit/core:0.1.0-beta.1 idempotencykit/http:0.1.0-beta.1 idempotencykit/laravel:0.1.0-beta.1 idempotencykit/mysql:0.1.0-beta.1
 ```
 
-Explicit beta pins allow these packages without changing the entire project's minimum stability. Check availability with `composer show --all idempotencykit/laravel`. If a tag is missing, use the [local test workspace](laravel-tests/) to evaluate that integration.
+Explicit beta pins allow these packages without changing the entire project's minimum stability. After installation, run `composer show "idempotencykit/*"` to inspect the resolved versions.
 
 ## Connect the components
 
-| Package | When to use it | Setup |
-| --- | --- | --- |
-| [core](packages/core/README.md) | Custom integrations | Compute the scope from a trusted principal and tenant |
-| [http](packages/http/README.md) | Framework-independent JSON endpoints | Authenticate and authorize every request before replay |
-| [postgres](packages/postgres/README.md) | PostgreSQL | pdo_pgsql |
-| [mysql](packages/mysql/README.md) | MySQL or MariaDB | pdo_mysql and InnoDB |
-| [sqlite](packages/sqlite/README.md) | Local single-host file | pdo_sqlite, SQLite 3.42+, WAL |
-| [sqlserver](packages/sqlserver/README.md) | SQL Server | pdo_sqlsrv and a compatible ODBC driver |
-| [laravel](packages/laravel/README.md) | Laravel middleware and Eloquent | Bind the provider, set IDEMPOTENCYKIT_NAMESPACE and define the route Gate |
+| Integration guide | When to use it | Setup | Packagist |
+| --- | --- | --- | --- |
+| [core](packages/core/README.md) | Custom integrations | Compute the scope from a trusted principal and tenant | [idempotencykit/core](https://packagist.org/packages/idempotencykit/core) |
+| [http](packages/http/README.md) | Framework-independent JSON endpoints | Authenticate and authorize every request before replay | [idempotencykit/http](https://packagist.org/packages/idempotencykit/http) |
+| [postgres](packages/postgres/README.md) | PostgreSQL | pdo_pgsql | [idempotencykit/postgres](https://packagist.org/packages/idempotencykit/postgres) |
+| [mysql](packages/mysql/README.md) | MySQL or MariaDB | pdo_mysql and InnoDB | [idempotencykit/mysql](https://packagist.org/packages/idempotencykit/mysql) |
+| [sqlite](packages/sqlite/README.md) | Local single-host file | pdo_sqlite, SQLite 3.42+, WAL | [idempotencykit/sqlite](https://packagist.org/packages/idempotencykit/sqlite) |
+| [sqlserver](packages/sqlserver/README.md) | SQL Server | pdo_sqlsrv and a compatible ODBC driver | [idempotencykit/sqlserver](https://packagist.org/packages/idempotencykit/sqlserver) |
+| [laravel](packages/laravel/README.md) | Laravel middleware and Eloquent | Bind the provider, set IDEMPOTENCYKIT_NAMESPACE and define the route Gate | [idempotencykit/laravel](https://packagist.org/packages/idempotencykit/laravel) |
 
 1. Apply `vendor/idempotencykit/<provider>/migrations/001_idempotencykit_records.sql` to the writable business database. For SQLite follow the file initialization instructions.
 2. Choose Standard mode for a claim and recorded response, or Transactional mode for a write and response committed on one supplied session.

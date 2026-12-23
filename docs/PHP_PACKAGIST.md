@@ -55,6 +55,8 @@ The [delivery workflow](RELEASING.md#packagist) verifies every split against tra
 
 ## First distribution of a package
 
+All seven packages are now published at `v0.1.0-beta.1`. The steps below document the initial bootstrap. The first-push workflow requires empty destinations. Preserve existing tags and use a new version for subsequent releases.
+
 1. Confirm Packagist vendor ownership and all seven names. A public 404 only
    indicates missing public metadata at check time.
 2. Prepare seven separate distribution repositories, one per package, each with

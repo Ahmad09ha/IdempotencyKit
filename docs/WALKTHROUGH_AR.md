@@ -6,6 +6,8 @@
 
 ## كيف تختار الحزمة؟
 
+[حزم PHP السبعة على Packagist](https://packagist.org/packages/idempotencykit/) منشورة بالإصدار التجريبي `v0.1.0-beta.1`. اختار حزمة قاعدة البيانات المناسبة لمشروعك. إذا كنت تستخدم MySQL أو MariaDB، الحزمة نفسها بتخدم الاثنين. [أوامر التثبيت مع Composer](../php/README.md#install-with-composer).
+
 - مع PHP 8.3 أو أحدث، فيك تبدأ بحزمة [Core](https://packagist.org/packages/idempotencykit/core) لحساب هوية العملية وبصمة الطلب. لتخزين النتيجة بدك كمان حزمة قاعدة البيانات وتكامل HTTP أو Laravel.
 - مع Laravel، طبّق ملف الترحيل واربط مزوّد التخزين وعرّف صلاحية العملية قبل إضافة الـ middleware. [مثال Eloquent](../php/packages/laravel/README.md).
 - مع ASP.NET Core أو NestJS، جرّب تطبيق الطلبات على SQLite. ابعت الطلب مرتين بنفس المفتاح وتأكد إن رقم الطلب نفسه رجع بالمرتين. غيّر الكمية مع نفس المفتاح وبتشوف الخطأ `422`.
