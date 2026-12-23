@@ -44,8 +44,13 @@ try {
   await writeFile(join(dist,"package.json"),JSON.stringify(pkg,null,2)+"\n");
   const [pack] = JSON.parse(npm(dist,"pack","--ignore-scripts","--json","--pack-destination",scratch));
   assert.equal(pack.name,"@idempotencykit/mysql");
-  assert.ok(pack.files.every(({path})=>["LICENSE","README.md","package.json"].includes(path) ||
-    /^dist\/(nestjs\/)?[\w-]+\.(js|d\.ts|js\.map)$/.test(path) || path==="dist/sql/"+sql));
+  const allowed = new Set(["LICENSE","README.md","package.json","dist/sql/"+sql]);
+  for (const stem of ["index", "transaction-queue", "nestjs/index",
+    "nestjs/mysql-transactional-http-options", "nestjs/mysql-transactional-http.module",
+    "nestjs/mysql-transactional-http.service"]) {
+    for (const suffix of [".js",".js.map",".d.ts"]) allowed.add("dist/"+stem+suffix);
+  }
+  for (const {path} of pack.files) assert.ok(allowed.has(path),"Unexpected tarball file: "+path);
   for (const full of [false,true]) {
     const cwd = join(scratch,full?"combined":"minimal");
     await mkdir(cwd);
