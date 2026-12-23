@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <Description>MySQL Transactional-mode HTTP endpoint mapping for ASP.NET Core.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../src/IdempotencyKit.AspNetCore/IdempotencyKit.AspNetCore.csproj" />
+    <ProjectReference Include="../IdempotencyKit.MySql/IdempotencyKit.MySql.csproj" />
+  </ItemGroup>
+</Project>

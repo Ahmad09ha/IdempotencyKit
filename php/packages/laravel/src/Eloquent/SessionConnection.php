@@ -7,7 +7,7 @@ use IdempotencyKit\Sqlite\SqliteTransactionSession;
 use IdempotencyKit\SqlServer\SqlServerTransactionSession;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\Query\Grammars\{PostgresGrammar, SQLiteGrammar, SqlServerGrammar};
+use Illuminate\Database\Query\Grammars\{MySqlGrammar, PostgresGrammar, SQLiteGrammar, SqlServerGrammar};
 use Illuminate\Database\Query\Processors\Processor;
 use LogicException;
 use PDO;
@@ -23,6 +23,8 @@ final class SessionConnection extends Connection
         $driver = match (true) {
             $session instanceof PDO && $session->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql'
                 && $session->inTransaction() => 'pgsql',
+            $session instanceof PDO && $session->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+                && $session->inTransaction() => 'mysql',
             $session instanceof SqliteTransactionSession => 'sqlite',
             $session instanceof SqlServerTransactionSession => 'sqlsrv',
             default => throw new LogicException('Expected an active provider transaction.'),
@@ -31,6 +33,7 @@ final class SessionConnection extends Connection
             'driver' => $driver, 'name' => 'idempotencykit-transaction',
         ]);
         $this->setQueryGrammar(match ($driver) {
+            'mysql' => new MySqlGrammar($this),
             'pgsql' => new PostgresGrammar($this),
             'sqlite' => new SQLiteGrammar($this),
             'sqlsrv' => new SqlServerGrammar($this),
@@ -39,6 +42,9 @@ final class SessionConnection extends Connection
             public function processInsertGetId(Builder $query, $sql, $values, $sequence = null)
             {
                 $connection = $query->getConnection();
+                if ($connection->getDriverName() === 'mysql') {
+                    return $connection->insertWithGeneratedKey($sql, $values);
+                }
                 $key = $query->getGrammar()->wrap($sequence ?: 'id');
                 // PostgreSQL already emits RETURNING. Collect keys in the same statement.
                 if ($connection->getDriverName() === 'sqlite') {
@@ -59,13 +65,31 @@ final class SessionConnection extends Connection
     {
         if ($this->failed || !$this->session) throw new LogicException('Closed or failed transaction.');
         if ($this->session instanceof PDO) {
-            if (!$this->session->inTransaction()) throw new LogicException('Lost PostgreSQL transaction.');
+            if (!$this->session->inTransaction()) throw new LogicException('Lost PDO transaction.');
         } else {
             $this->session->assertUsable();
         }
     }
 
     public function close(): void { $this->session = null; }
+
+    /** @internal Read the generated key before any other statement on this connection. */
+    public function insertWithGeneratedKey(string $sql, array $values): string
+    {
+        $this->assertActive();
+        try {
+            if ($this->getDriverName() !== 'mysql' || !$this->session instanceof PDO
+                || !preg_match('/\A\s*INSERT\b/i', $sql) || $this->runDml($sql, $values, false) !== 1) {
+                throw new LogicException('Expected a single MySQL insert.');
+            }
+            $id = $this->session->lastInsertId();
+            if (!$id || !ctype_digit($id)) throw new LogicException('Missing generated key.');
+            return $id;
+        } catch (Throwable $e) {
+            $this->failed = true;
+            throw $e;
+        }
+    }
 
     private function runDml(string $sql, array $bindings, bool $read): int|array
     {

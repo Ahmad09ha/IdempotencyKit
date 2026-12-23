@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using MySqlConnector;
+using IdempotencyKit.AspNetCore.MySql;
 
 namespace IdempotencyKit.Relational.CrashHost;
 
@@ -30,7 +32,7 @@ public static class RelationalCrashFixture
 
     public static async Task<int> Main(string[] args)
     {
-        if (args is not [("postgres" or "sqlserver"), ("before-commit" or "after-commit" or "retry" or "pool-hold")])
+        if (args is not [("postgres" or "sqlserver" or "mysql"), ("before-commit" or "after-commit" or "retry" or "pool-hold")])
             return 2;
         var provider = args[0];
         var stage = args[1];
@@ -55,6 +57,12 @@ public static class RelationalCrashFixture
             builder.Services.AddSingleton<NpgsqlDataSource>(_ => NpgsqlDataSource.Create(connectionString));
             builder.Services.AddPostgresTransactionalIdempotency();
         }
+        else if (provider == "mysql")
+        {
+            if (Environment.GetEnvironmentVariable("IK_MYSQL_LAB") != "1") return 2;
+            builder.Services.AddSingleton<MySqlDataSource>(_ => new MySqlDataSourceBuilder(connectionString).Build());
+            builder.Services.AddMySqlTransactionalIdempotency(TimeSpan.FromSeconds(1));
+        }
         else
             builder.Services.AddSqlServerTransactionalIdempotency(connectionString);
 
@@ -75,6 +83,10 @@ public static class RelationalCrashFixture
         if (provider == "postgres")
             app.MapTransactionalPost(Route, Operation,
                 (http, body, db, tx, ct) => InsertOrderAsync(http, body, db, tx, stage, ct));
+        else if (provider == "mysql")
+            app.MapMySqlTransactionalPost(Route, Operation,
+                (http, body, db, tx, ct) => InsertOrderAsync(http, body, db, tx, stage, ct),
+                (http, _) => Task.FromResult(!http.Request.Headers.ContainsKey("X-Deny")));
         else
             app.MapSqlServerTransactionalPost(Route, Operation,
                 (http, body, db, tx, ct) => InsertOrderAsync(http, body, db, tx, stage, ct));

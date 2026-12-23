@@ -14,7 +14,8 @@
         {"type":"path","url":"../packages/*","options":{"symlink":false,"versions":{
             "idempotencykit/laravel":"0.1.x-dev","idempotencykit/http":"0.1.x-dev",
             "idempotencykit/core":"0.1.x-dev","idempotencykit/postgres":"0.1.x-dev",
-            "idempotencykit/sqlite":"0.1.x-dev","idempotencykit/sqlserver":"0.1.x-dev"
+            "idempotencykit/sqlite":"0.1.x-dev","idempotencykit/sqlserver":"0.1.x-dev",
+            "idempotencykit/mysql":"0.1.x-dev"
         }}},
         {"packagist.org":false},
         {"type":"composer","url":"https://repo.packagist.org","exclude":["idempotencykit/*"]}

@@ -15,6 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         image: ['mysql:8.4', 'mariadb:11.4']
+        laravel: ['12', '13']
     services:
       db:
         image: ${{ matrix.image }}
@@ -40,13 +41,14 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, mbstring
+          extensions: pdo_mysql, pdo_sqlite, pdo_pgsql, mbstring
           coverage: none
       - name: Build providers
         run: |
           dotnet build dotnet/tests/fixtures/MySqlHost -c Release -warnaserror:NU1902,NU1903,NU1904
           npm ci --prefix typescript --no-audit --no-fund
-          npm run build --prefix typescript -w @idempotencykit/core
+          npm run build --prefix typescript
+          dotnet build dotnet/tests/fixtures/IdempotencyKit.Relational.CrashHost -c Release
           npm install --prefix typescript/providers/mysql --ignore-scripts --no-audit --no-fund
           npm audit --prefix typescript/providers/mysql --omit=dev --audit-level=moderate
           npm run build --prefix typescript/providers/mysql
@@ -57,3 +59,31 @@ jobs:
         env:
           IK_MYSQL_LAB: '1'
         run: node typescript/providers/mysql/interop.mjs
+
+      - name: Install Laravel fixture and exercise generated keys and rollback
+        env:
+          IK_MYSQL_LAB: '1'
+          IK_HTTP_LAB: '1'
+          IDEMPOTENCYKIT_INTEROP_PROVIDER: mysql
+        run: |
+          mkdir -p php/laravel-tests/bootstrap/cache
+          composer --working-dir=php/laravel-tests require "idempotencykit/mysql:^0.1@dev" "laravel/framework:^${{ matrix.laravel }}.0" --no-interaction --no-plugins --no-scripts --prefer-dist --no-progress
+          php php/laravel-tests/eloquent.php mysql
+      - name: Cross-framework HTTP, contention, process death and database restart
+        env:
+          IK_MYSQL_LAB: '1'
+          IK_HTTP_LAB: '1'
+          IK_ELOQUENT: ${{ matrix.laravel == '13' && '1' || '0' }}
+          IK_LARAVEL_RECOVERY: '1'
+          IDEMPOTENCYKIT_INTEROP_PROVIDER: mysql
+          IDEMPOTENCYKIT_STRESS: '1'
+          IDEMPOTENCYKIT_OUTAGE_CONTAINER: ${{ job.services.db.id }}
+        run: |
+          set -euo pipefail
+          php -S 127.0.0.1:18931 php/laravel-tests/router.php > "$RUNNER_TEMP/mysql-http.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          node --test typescript/tests/relational-interop/shared-http.test.mjs || {
+            tail -80 "$RUNNER_TEMP/mysql-http.log"
+            exit 1
+          }
