@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 
 if (Environment.GetEnvironmentVariable("IK_MYSQL_LAB") != "1") return 2;
-const string cs = "Server=127.0.0.1;Database=ik_lab;User ID=ik;Password=ik_tests_only;SslMode=None";
+const string cs = "Server=127.0.0.1;Database=ik_lab;User ID=ik;Password=ik_tests_only;SslMode=None;AllowUserVariables=True;UseAffectedRows=False";
 await using var source = new MySqlDataSourceBuilder(cs).Build();
 await using var inspector = await source.OpenConnectionAsync();
 var version = ServerVersion.AutoDetect(cs);

@@ -86,7 +86,8 @@ IDs before forming the response. Never control the transaction in the callback.
 
 The bridge depends on EF Core Relational. The disposable integration host uses
 Microting.EntityFrameworkCore.MySql 10.0.16 and MySqlConnector 2.6.2 solely
-for compatibility testing. These tests do not certify other EF drivers.
+for compatibility testing. For Microting configure `AllowUserVariables=True;UseAffectedRows=False`
+on the data source before opening connections. These tests do not certify other EF drivers.
 
 ## Verification
 
