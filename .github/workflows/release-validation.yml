@@ -1,10 +1,10 @@
 name: Release workflow validation
 on:
   pull_request:
-    paths: ['.github/workflows/**', 'scripts/*release-gate.py']
+    paths: ['.github/workflows/**', 'scripts/*release-*.py']
   push:
     branches: [main]
-    paths: ['.github/workflows/**', 'scripts/*release-gate.py']
+    paths: ['.github/workflows/**', 'scripts/*release-*.py']
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,5 @@ jobs:
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
           "$(go env GOPATH)/bin/actionlint" .github/workflows/{publish-*,select-release,release-validation}.yml
+      - name: Test approval checks without credentials or registry access
+        run: python3 scripts/test-release-approval.py

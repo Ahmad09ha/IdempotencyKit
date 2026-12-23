@@ -27,7 +27,7 @@ reject(verify, folder, kind, sha, "0" * 64)
 reject(verify, folder, kind, "f" * 40, approved)
 with tempfile.TemporaryDirectory() as tmp:
     for name, row in rows.items():
-        output = Path(tmp) / name
+        output = Path(tmp) / name.split("/")[-1]
         with patch.object(sys, "argv", ["gate", kind, directory, sha, approved, name, str(output)]):
             gate["main"]()
         if kind == "packagist":

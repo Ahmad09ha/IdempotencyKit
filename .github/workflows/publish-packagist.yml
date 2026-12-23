@@ -78,7 +78,13 @@ jobs:
           [[ "$PACKAGE" =~ ^idempotencykit/[a-z]+$ && -n "$SPLIT_TOKEN" ]]
           remote="https://github.com/Ahmad09ha/idempotencykit-php-${PACKAGE#*/}.git"
           export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$RUNNER_TEMP/askpass"
-          printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) echo x-access-token ;; *) echo "$SPLIT_TOKEN" ;; esac' > "$GIT_ASKPASS"
+          cat > "$GIT_ASKPASS" <<'ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *Username*) echo x-access-token ;;
+            *) echo "$SPLIT_TOKEN" ;;
+          esac
+          ASKPASS
           chmod 700 "$GIT_ASKPASS"
           refs=$(git ls-remote "$remote")
           [[ -z "$refs" ]]
