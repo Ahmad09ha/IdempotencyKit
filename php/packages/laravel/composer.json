@@ -23,6 +23,7 @@
         }
     },
     "suggest": {
+        "idempotencykit/mysql": "MySQL or MariaDB storage via PDO MySQL",
         "idempotencykit/postgres": "Storage provider for Standard and Transactional routes",
         "idempotencykit/sqlite": "Storage provider for Standard and Transactional routes",
         "idempotencykit/sqlserver": "Storage provider for Standard and Transactional routes"

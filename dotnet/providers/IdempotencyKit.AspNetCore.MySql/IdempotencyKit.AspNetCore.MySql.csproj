@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <IsPackable>false</IsPackable>
-    <Description>MySQL Transactional-mode HTTP endpoint mapping for ASP.NET Core.</Description>
+    <IsPackable>true</IsPackable>
+    <Description>MySQL and MariaDB Transactional-mode HTTP endpoint mapping for ASP.NET Core.</Description>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

@@ -1,6 +1,6 @@
 # PHP Composer release preparation
 
-The six libraries under `php/packages` are the release units. The workspace and
+The seven libraries under `php/packages` are the release units. The workspace and
 test projects are private development tools. The preflight runs in temporary
 directories with read-only repository access. It creates no remote repositories,
 tags, releases or registry entries.
@@ -8,6 +8,7 @@ tags, releases or registry entries.
 | Package under idempotencykit/ | Direct internal requirements | Platform or framework |
 | --- | --- | --- |
 | core | none | PHP ^8.3, mbstring |
+| mysql | core | 64-bit, PDO, pdo_mysql for MySQL and MariaDB |
 | postgres | core | 64-bit, PDO, pdo_pgsql |
 | sqlserver | core | 64-bit, PDO, pdo_sqlsrv, compatible ODBC driver |
 | sqlite | core | 64-bit, PDO, pdo_sqlite, local SQLite 3.42+ with WAL |
@@ -16,7 +17,7 @@ tags, releases or registry entries.
 
 All packages require PHP ^8.3. Applications choose their provider independently.
 Apply the matching provider migration in `migrations/001_idempotencykit_records.sql`.
-The three copies must match the shared specification byte for byte.
+The four copies must match the shared specification byte for byte.
 
 ## Candidate versions
 
@@ -38,7 +39,7 @@ python3 php/tools/package_preflight.py 12 0.1.0-beta.1
 python3 php/tools/package_preflight.py 12 0.1.0
 ```
 
-CI targets PHP 8.3, 8.4 and 8.5. Each run validates six manifests, builds
+CI targets PHP 8.3, 8.4 and 8.5. Each run validates seven manifests, builds
 temporary distribution ZIPs from tracked package files, checks isolated
 dependency graphs, verifies actual platform requirements and audits the
 resolved framework dependencies. Public repositories are excluded for
@@ -50,9 +51,9 @@ compatible releases and does not certify every historical patch.
 
 ## Before a separately authorized publication
 
-1. Confirm Packagist vendor ownership and all six names. A public 404 only
+1. Confirm Packagist vendor ownership and all seven names. A public 404 only
    indicates missing public metadata at check time.
-2. Prepare six separate distribution repositories, one per package, each with
+2. Prepare seven separate distribution repositories, one per package, each with
    its own composer.json, LICENSE, README and runtime files at the root.
    Verify the split contents against the reviewed monorepo commit.
 3. Review release notes, advisories and candidate tags together. Dependency

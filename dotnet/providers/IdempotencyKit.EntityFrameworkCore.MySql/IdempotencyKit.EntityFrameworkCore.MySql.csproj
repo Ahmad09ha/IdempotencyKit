@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><IsPackable>false</IsPackable></PropertyGroup>
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>EF Core 10 same-transaction bridge for MySQL and MariaDB via MySqlConnector.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../IdempotencyKit.MySql/IdempotencyKit.MySql.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />

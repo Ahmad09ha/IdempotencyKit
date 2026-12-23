@@ -1,0 +1,61 @@
+name: InnoDB package compatibility (no publish)
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [nuget, npm]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        if: matrix.platform == 'nuget'
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: matrix.platform == 'npm'
+        with:
+          node-version-file: typescript/.nvmrc
+      - name: Verify expanded NuGet consumer
+        if: matrix.platform == 'nuget'
+        run: |
+          feed="$RUNNER_TEMP/nuget"
+          dotnet pack dotnet/IdempotencyKit.slnx -c Release -o "$feed"
+          for project in dotnet/providers/*MySql/*.csproj; do
+            dotnet pack "$project" -c Release -o "$feed"
+          done
+          python3 scripts/verify-nuget-packages.py "$feed" --include-mysql
+      - name: Verify minimal and combined npm consumers
+        if: matrix.platform == 'npm'
+        working-directory: typescript
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          IDEMPOTENCYKIT_PACK_OUTPUT="$RUNNER_TEMP/npm-preview" npm run pack:smoke
+          npm install --prefix providers/mysql --ignore-scripts --no-audit --no-fund
+          npm run build --prefix providers/mysql
+          node scripts/mysql-preview.mjs "$RUNNER_TEMP/npm-preview"
+      - name: Read registry metadata
+        run: |
+          if [[ "${{ matrix.platform }}" == npm ]]; then
+            urls=('https://registry.npmjs.org/@idempotencykit%2fmysql')
+          else
+            urls=()
+            for id in idempotencykit.mysql idempotencykit.aspnetcore.mysql idempotencykit.entityframeworkcore.mysql; do
+              urls+=("https://api.nuget.org/v3-flatcontainer/$id/index.json")
+            done
+          fi
+          for url in "${urls[@]}"; do
+            code=$(curl --silent --show-error --max-time 20 -o /dev/null -w '%{http_code}' "$url" || true)
+            echo "Registry $url HTTP $code"
+            if [[ "$code" != 404 ]]; then echo "::warning::Check metadata and ownership for $url"; fi
+          done

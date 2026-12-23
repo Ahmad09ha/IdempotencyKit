@@ -10,12 +10,19 @@ from nuget_package_identity import assembly_name, package_id, source_projects
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("feed", type=Path, help="Directory made by dotnet pack.")
+parser.add_argument("--include-mysql", action="store_true", help="Verify the expanded local preview feed.")
 args = parser.parse_args()
 feed = args.feed.resolve()
 root = Path(__file__).resolve().parent.parent
 projects = source_projects(root)
 if len(projects) != 11:
     raise SystemExit(f"Expected eleven source library projects, found {len(projects)}.")
+if args.include_mysql:
+    for suffix in ("MySql", "AspNetCore.MySql", "EntityFrameworkCore.MySql"):
+        name = "IdempotencyKit." + suffix
+        path = root / "dotnet/providers" / name / (name + ".csproj")
+        assert package_id(path) == name and name not in projects
+        projects[name] = path
 versions = set()
 descriptions = set()
 metadata = {}
@@ -54,9 +61,10 @@ for file in sorted(feed.glob("*.nupkg")):
         for asset in (f"lib/net10.0/{assembly}.dll", f"lib/net10.0/{assembly}.xml", "README.md"):
             assert asset in assets, f"{name}: missing {asset}."
         assert archive.read("README.md") == (root / "docs/PACKAGE_README.md").read_bytes(), f"{name}: missing current package notice."
-        if name in ("IdempotencyKit.Postgres", "IdempotencyKit.SqlServer", "IdempotencyKit.Sqlite"):
+        if name in ("IdempotencyKit.Postgres", "IdempotencyKit.SqlServer", "IdempotencyKit.Sqlite", "IdempotencyKit.MySql"):
             migration = f"sql/{name.split('.')[-1].lower()}/001_idempotencykit_records.sql"
             assert migration in assets, f"{name}: missing migration."
+            assert archive.read(migration) == (root / "spec" / migration).read_bytes()
             permitted.add(migration)
         # Dependencies must be referenced by nuspec, not redistributed inside
         # our MIT package. Only our assembly, docs, migration and OPC metadata.
@@ -107,8 +115,17 @@ var claim = await store.TryClaimAsync("v1:" + new string('a', 64), "v1:" + new s
 if (claim.Status != IdempotencyClaimStatus.Acquired)
     throw new Exception("SQLite smoke claim was not acquired.");
 """, encoding="utf-8")
+    if args.include_mysql:
+        assert versions == {"0.1.0-preview.1"}
+        with (cwd / "Program.cs").open("a", encoding="utf-8") as program:
+            program.write("""
+Console.WriteLine(typeof(IdempotencyKit.MySql.MySqlTransactionalExecutor));
+Console.WriteLine(typeof(IdempotencyKit.MySql.MySqlIdempotencyStore));
+Console.WriteLine(typeof(IdempotencyKit.AspNetCore.MySql.TransactionalHttpEndpointExtensions));
+Console.WriteLine(typeof(IdempotencyKit.EntityFrameworkCore.MySql.MySqlEfCoreTransactionalExecutor<>));
+""")
     subprocess.run(["dotnet", "restore", "--configfile", "NuGet.Config", "--packages", "packages"],
                    cwd=cwd, check=True)
     subprocess.run(["dotnet", "run", "--configuration", "Release", "--no-restore"],
                    cwd=cwd, check=True)
-print("11 NuGet artifacts passed standalone consumer restore and SQLite smoke.")
+print(f"{len(projects)} NuGet artifacts passed standalone consumer restore and SQLite smoke.")

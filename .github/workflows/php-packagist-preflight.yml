@@ -26,7 +26,7 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
         with:
           php-version: '${{ matrix.php }}'
-          extensions: pdo_sqlsrv, pdo_pgsql, pdo_sqlite, mbstring, zip
+          extensions: pdo_sqlsrv, pdo_mysql, pdo_pgsql, pdo_sqlite, mbstring, zip
           coverage: none
       - name: Install Microsoft ODBC Driver 18 for SQL Server
         shell: bash
@@ -53,7 +53,7 @@ jobs:
       - name: Read public name metadata without registering packages
         if: matrix.php == '8.3' && matrix.laravel == '12'
         run: |
-          for name in core postgres sqlite sqlserver http laravel; do
+          for name in core mysql postgres sqlite sqlserver http laravel; do
             status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "https://packagist.org/packages/idempotencykit/$name.json" || true)
             echo "Packagist idempotencykit/$name HTTP $status"
             if [ "$status" != 404 ]; then echo "::warning::Review registry status for $name before release"; fi

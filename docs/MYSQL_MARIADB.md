@@ -2,7 +2,7 @@
 
 The shared InnoDB schema supports Standard and Transactional mode across
 .NET 10, TypeScript on Node 24 and PHP 8.3+ (64-bit). The integration matrix
-targets MySQL 8.4 and MariaDB 11.4. These are development sources. They remain outside the current release inventories.
+targets MySQL 8.4 and MariaDB 11.4. The expanded preview builds local archives only. The protected publication inventories remain unchanged.
 
 Apply [the migration](../spec/sql/mysql/001_idempotencykit_records.sql)
 once on the writable primary using a migration identity. Verify existing
@@ -88,6 +88,23 @@ The bridge depends on EF Core Relational. The disposable integration host uses
 Microting.EntityFrameworkCore.MySql 10.0.16 and MySqlConnector 2.6.2 solely
 for compatibility testing. For Microting configure `AllowUserVariables=True;UseAffectedRows=False`
 on the data source before opening connections. These tests do not certify other EF drivers.
+
+## Local package verification
+
+MySQL and MariaDB share distribution IDs. The .NET provider, ASP.NET Core and
+EF Core adapters use IdempotencyKit.MySql, IdempotencyKit.AspNetCore.MySql and
+IdempotencyKit.EntityFrameworkCore.MySql. The Node package is @idempotencykit/mysql
+with a /nestjs subpath. PHP uses idempotencykit/mysql. No additional MariaDB
+package is required.
+
+Run the steps in [the read-only preview workflow](../.github/workflows/mysql-preview.yml)
+on a clean checkout. The NuGet feed combines all 14 packages. The npm staging
+script converts the private local Core reference to the matching preview version
+inside a temporary copy, tests a minimal and a nine-package consumer, then
+retains the verified tarball in the supplied local directory. Never distribute
+the private workspace directly. The [PHP matrix](PHP_PACKAGIST.md) tests seven
+packages including the mysql driver. Database workflows exercise the sources
+separately from these installation tests.
 
 ## Verification
 
