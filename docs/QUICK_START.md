@@ -1,4 +1,4 @@
-# Provider quick start — unpublished preview
+# Provider quick start
 
 Licensed under [MIT](../LICENSE). Use local artifacts to test this candidate.
 
@@ -6,13 +6,18 @@ Choose a mode **before** wiring a route. Standard mode coordinates a claim and a
 
 ## Choose the supported packages
 
-Build .NET and npm packages at `0.1.0-preview.2` and simulate Composer `0.1.0-beta.1`. See [local installation](RELEASING.md).
+Choose the runtime first. Install only the provider for your database. The examples below distinguish released packages from running the current source.
+
+- **PHP** · [Composer commands](../php/README.md) and [Laravel with Eloquent](../php/packages/laravel/README.md). Pin beta dependencies together.
+- **.NET** · [NuGet installation](../dotnet/README.md) or build the current source for the complete matrix.
+- **Node** · [Build the NestJS workspace](../typescript/README.md) and try the Orders app locally.
 
 | Provider | ASP.NET Core 10 Transactional HTTP | NestJS 12 / Express / Node 24 Transactional HTTP | Provider core / EF Core |
 | --- | --- | --- | --- |
 | PostgreSQL (CI: 17) | `IdempotencyKit.AspNetCore.Postgres` | `@idempotencykit/nestjs-postgres` | `IdempotencyKit.Postgres`, `@idempotencykit/postgres`, `IdempotencyKit.EntityFrameworkCore.Postgres` |
 | SQL Server (CI: 2022) | `IdempotencyKit.AspNetCore.SqlServer` | `@idempotencykit/nestjs-sqlserver` | `IdempotencyKit.SqlServer`, `@idempotencykit/sqlserver`, `IdempotencyKit.EntityFrameworkCore.SqlServer` |
 | SQLite (single host/local file) | `IdempotencyKit.AspNetCore.Sqlite` | `@idempotencykit/nestjs-sqlite` | `IdempotencyKit.Sqlite`, `@idempotencykit/sqlite`, `IdempotencyKit.EntityFrameworkCore.Sqlite` |
+| MySQL / MariaDB | `IdempotencyKit.AspNetCore.MySql` | `@idempotencykit/mysql/nestjs` (import path) | `IdempotencyKit.MySql`, `@idempotencykit/mysql`, `IdempotencyKit.EntityFrameworkCore.MySql` |
 
 For Standard HTTP, select `IdempotencyKit.AspNetCore.Standard` (C# namespace: `IdempotencyKit.AspNetCore`) or `@idempotencykit/nestjs` plus the corresponding provider core. Shared identity only: `IdempotencyKit.Core` or `@idempotencykit/core`. Do not install every provider.
 
@@ -23,8 +28,9 @@ For Standard HTTP, select `IdempotencyKit.AspNetCore.Standard` (C# namespace: `I
 | PostgreSQL | Apply [migration](../spec/sql/postgres/001_idempotencykit_records.sql); create app-owned NpgsqlDataSource or pg Pool. | `AddPostgresTransactionalIdempotency()` + `MapTransactionalPost(...)` | `PostgresTransactionalHttpModule.forRoot` + `PostgresTransactionalHttpService.handleExpress`; use supplied PoolClient |
 | SQL Server | Apply [migration](../spec/sql/sqlserver/001_idempotencykit_records.sql); app-owned connection string or connected mssql pool. | `AddSqlServerTransactionalIdempotency(connectionString)` + `MapSqlServerTransactionalPost(...)` | `SqlServerTransactionalHttpModule.forRoot` + `SqlServerTransactionalHttpService.handleExpress`; use `new sql.Request(transaction)` |
 | SQLite | `SqliteIdempotencyDatabase.InitializeAsync(file)` / `initializeSqliteDatabase(file)`; local disk, WAL, synchronous FULL. | `AddSqliteTransactionalIdempotency(file)` + `MapSqliteTransactionalPost(...)` | `SqliteTransactionalHttpModule.forRoot` + `SqliteTransactionalHttpService.handleExpress`; use supplied statement session |
+| MySQL / MariaDB | [InnoDB migration](../spec/sql/mysql/001_idempotencykit_records.sql) | `AddMySqlTransactionalIdempotency` + `MapMySqlTransactionalPost` | `MySqlTransactionalHttpModule.forRoot` + `MySqlTransactionalHttpService.handleExpress` |
 
-Follow complete per-provider source-grounded examples: [PostgreSQL](TRANSACTIONAL_HTTP_AND_EFCORE_V1.md), [SQL Server](SQLSERVER_EFCORE_HTTP_V1.md), [SQLite](SQLITE_EFCORE_HTTP_V1.md), [Standard HTTP](HTTP_STANDARD_V1.md). They include both frameworks and the EF Core bridge. Apply migrations through your deployment mechanism; do not auto-migrate on install. All EF Core operations must use the exact connection object and transaction from the executor.
+See [InnoDB prerequisites](MYSQL_MARIADB.md) for connection requirements. Follow complete per-provider source-grounded examples: [PostgreSQL](TRANSACTIONAL_HTTP_AND_EFCORE_V1.md), [SQL Server](SQLSERVER_EFCORE_HTTP_V1.md), [SQLite](SQLITE_EFCORE_HTTP_V1.md), [Standard HTTP](HTTP_STANDARD_V1.md). They include both frameworks and the EF Core bridge. Apply migrations through your deployment mechanism; do not auto-migrate on install. All EF Core operations must use the exact connection object and transaction from the executor.
 
 ## Run without registry access
 
@@ -56,4 +62,4 @@ For actual PostgreSQL and SQL Server provider tests use disposable instances and
 5. Use the supplied transaction exclusively for domain writes, including ORM work. Independently enforce business uniqueness (a different key can still describe the same business action).
 6. Operate completed-only retention cleanup and [read-only health reports](OPERATIONS.md); protect stored bodies at rest and enforce rate/concurrency limits at the host. Observe DB availability and pool latency. Do not use SQLite on a shared network filesystem.
 
-See [guarantees](../spec/GUARANTEES.md), [failure matrix](../spec/FAILURE_MATRIX.md) and [verification](VERIFICATION.md) before deployment. No production certification, independent audit or public package release is implied.
+See [guarantees](../spec/GUARANTEES.md), [failure matrix](../spec/FAILURE_MATRIX.md) and [verification](VERIFICATION.md) before deployment. Check each registry for available tags before pinning versions.

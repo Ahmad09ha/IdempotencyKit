@@ -1,6 +1,20 @@
 # NestJS / TypeScript workspace
 
-This npm workspace includes an **implemented Standard-mode PostgreSQL store** plus a TypeScript core, and a working NestJS Standard-mode HTTP interceptor/decorator for supported Express JSON routes.
+## Try the Orders app from source
+
+Use Node 24 and NestJS 12 with Express. From the repository root:
+
+```sh
+cd typescript
+npm ci
+npm run start:orders
+```
+
+Follow the [retry demo](../docs/GETTING_STARTED.md) on port 3000. In your own application enable `rawBody: true`, register `IdempotencyKitModule.forRoot` with a store and trusted caller resolver, and put `@Idempotent("orders.create.v1")` on a guarded JSON handler. [Full registration](../docs/HTTP_STANDARD_V1.md).
+
+For atomic writes use the provider's transactional service and its supplied session. The [MySQL and MariaDB provider](../docs/MYSQL_MARIADB.md) lives in `typescript/providers/mysql`. Its NestJS adapter is a subpath export.
+
+## Package map
 
 - `@idempotencykit/core`: scoped hashes, deterministic JSON fingerprints, `IdempotencyStore`, and generic `TransactionalIdempotencyExecutor<TSession>` / canonical outcome types.
 - `@idempotencykit/postgres`: PostgreSQL Standard-mode store and `PostgresTransactionalExecutor` implementing the shared `TransactionalIdempotencyExecutor<PoolClient>`.
@@ -47,6 +61,6 @@ Caller must authenticate/authorize, construct the scoped identity, handle the cl
 
 Use `PostgresTransactionalExecutor.execute(...)` for business callbacks or `PostgresTransactionalHttpService.handleExpress(...)` for guarded NestJS Express routes. Do **not** wrap transactional operations with Standard-mode `@Idempotent`. See [Transactional HTTP + EF Core](../docs/TRANSACTIONAL_HTTP_AND_EFCORE_V1.md).
 
-The eight library packages can be packed as a local preview and remain private/unpublished. See [Releasing](../docs/RELEASING.md).
+The [packaging workflow](../.github/workflows/mysql-preview.yml) tests the workspace tarballs and separate MySQL provider locally.
 
 See [HTTP integration](../docs/HTTP_STANDARD_V1.md), [PostgreSQL Store](../spec/POSTGRES_STORE_V1.md), and [Getting Started](../docs/GETTING_STARTED.md).

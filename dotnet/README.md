@@ -1,6 +1,19 @@
 # .NET 10 workspace
 
-The solution includes scoped fingerprints, Standard-mode HTTP, a PostgreSQL transaction executor, **EF Core 10 shared-transaction integration**, **transactional ASP.NET Core PostgreSQL endpoints**, xUnit integration tests and a runnable SQLite Orders sample.
+## Install from NuGet
+
+For [ASP.NET Core Standard mode](../docs/HTTP_STANDARD_V1.md) with PostgreSQL, run these commands in your .NET 10 web project:
+
+```sh
+dotnet add package IdempotencyKit.AspNetCore.Standard --version 0.1.0-preview.1
+dotnet add package IdempotencyKit.Postgres --version 0.1.0-preview.1
+```
+
+Apply the [PostgreSQL migration](../spec/sql/postgres/001_idempotencykit_records.sql), register the store and resolve the authenticated caller. Use `app.UseIdempotencyKit()` after authorization and annotate the protected action with `[Idempotent("orders.create.v1")]`.
+
+For atomic writes see [Transactional HTTP and EF Core](../docs/TRANSACTIONAL_HTTP_AND_EFCORE_V1.md). Check [NuGet](https://www.nuget.org/packages?q=IdempotencyKit) for other versions. Keep package versions aligned. The [MySQL and MariaDB projects](../docs/MYSQL_MARIADB.md) live separately under `dotnet/providers`.
+
+## Package map
 
 - `IdempotencyKit.Core`: scoped identity, canonical JSON fingerprints, `IIdempotencyStore`, and provider-neutral `ITransactionalIdempotencyExecutor<TConnection,TTransaction>` + `TransactionalExecutionResult`.
 - `IdempotencyKit.Postgres`: PostgreSQL Standard-mode store plus atomic transaction executor, implementing the shared core interface.

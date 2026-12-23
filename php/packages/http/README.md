@@ -1,4 +1,18 @@
-# PHP HTTP v1
+# idempotencykit/http
+
+Protect JSON endpoints in a PHP application. Add a database provider to persist claims and responses.
+
+[Packagist catalog](https://packagist.org/packages/idempotencykit/) · [Source and issues](https://github.com/Ahmad09ha/IdempotencyKit) · [PHP guide](https://github.com/Ahmad09ha/IdempotencyKit/blob/main/php/README.md)
+
+## Install
+
+Use PHP 8.3+ with mbstring. Pin each beta dependency explicitly in the consuming project.
+
+```sh
+composer require idempotencykit/core:0.1.0-beta.1 idempotencykit/http:0.1.0-beta.1
+```
+
+## Integration
 
 Create one HttpIntegration per protected endpoint with an IdempotencyStore for
 Standard mode or a TransactionalIdempotencyExecutor for atomic business SQL.
@@ -20,6 +34,6 @@ Transactional callbacks receive the provider session. Use only that session for
 business SQL. On ambiguous commit retry the same key against the primary.
 External effects are outside the transaction.
 
-Run composer install in php, then php php/tests/http.php from the repository root.
+To run tests from the IdempotencyKit monorepo root, run `composer --working-dir=php install` and `php php/tests/http.php`.
 The loopback router in tests is synthetic CI authentication only. The shared
 PostgreSQL wire tests run with ASP.NET Core and NestJS. Laravel is separate.

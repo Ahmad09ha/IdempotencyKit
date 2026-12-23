@@ -1,4 +1,20 @@
-# IdempotencyKit SQL Server for PHP (development preview)
+# idempotencykit/sqlserver
+
+Coordinate retries on SQL Server 2022 using PDO_SQLSRV.
+
+[Packagist catalog](https://packagist.org/packages/idempotencykit/) · [Source and issues](https://github.com/Ahmad09ha/IdempotencyKit) · [PHP guide](https://github.com/Ahmad09ha/IdempotencyKit/blob/main/php/README.md)
+
+## Install
+
+Use PHP 8.3+ with mbstring. Pin each beta dependency explicitly in the consuming project.
+
+```sh
+composer require idempotencykit/core:0.1.0-beta.1 idempotencykit/sqlserver:0.1.0-beta.1
+```
+
+The installed migration is `vendor/idempotencykit/sqlserver/migrations/001_idempotencykit_records.sql`. Apply it once before serving requests.
+
+## Integration
 
 PHP 8.3+, 64-bit PHP, Microsoft's PDO_SQLSRV extension and SQL Server 2022.
 The shared migration is `migrations/001_idempotencykit_records.sql`. Apply it
@@ -32,4 +48,4 @@ The separate `php/sqlserver-tests` Composer workspace keeps the optional native
 driver out of the Core/SQLite/PostgreSQL jobs. CI uses a disposable local SQL
 Server 2022 instance. The same CI runs PHP, .NET and TypeScript against a shared disposable database
 for six-direction replay, mismatch, fencing, rollback and real lock contention.
-Azure SQL and clustering/failover have not been tested. No package publication.
+Azure SQL and clustering/failover have not been tested.
