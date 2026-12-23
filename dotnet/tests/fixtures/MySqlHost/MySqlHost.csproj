@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../src/IdempotencyKit.MySql/IdempotencyKit.MySql.csproj" />
+    <ProjectReference Include="../../../providers/IdempotencyKit.MySql/IdempotencyKit.MySql.csproj" />
   </ItemGroup>
 </Project>

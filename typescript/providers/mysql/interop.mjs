@@ -97,6 +97,16 @@ try {
     }
     console.log(commands[i][0], "standard, replay, fencing, expiry, cleanup, rollback and retry passed");
   }
+  const shared = hash();
+  const claims = await Promise.all(Array.from({length:12}, (_,i) => run(i%3,"claim",shared)));
+  const winners = claims.filter(r => r.status === "acquired");
+  assert.equal(winners.length,1);
+  assert.equal(claims.filter(r => r.status === "inprogress").length,11);
+  await expect("true",0,"complete",shared,fp,winners[0].token);
+  for (const i of [0,1,2]) await expect("completed",i,"claim",shared);
+  await counts(shared,0,1);
+  console.log("12 concurrent Standard claims passed with one owner");
+
   const held = hash();
   await db.beginTransaction();
   await db.execute("INSERT INTO idempotencykit_records (scope_key_hash,request_fingerprint,state,owner_token,lease_expires_at) VALUES (?,?,'processing',?,UTC_TIMESTAMP(6)+INTERVAL 1 DAY)", [held,fp,randomUUID()]);

@@ -44,10 +44,11 @@ jobs:
           coverage: none
       - name: Build providers
         run: |
-          dotnet build dotnet/tests/fixtures/MySqlHost -c Release
+          dotnet build dotnet/tests/fixtures/MySqlHost -c Release -warnaserror:NU1902,NU1903,NU1904
           npm ci --prefix typescript --no-audit --no-fund
           npm run build --prefix typescript -w @idempotencykit/core
           npm install --prefix typescript/providers/mysql --ignore-scripts --no-audit --no-fund
+          npm audit --prefix typescript/providers/mysql --omit=dev --audit-level=moderate
           npm run build --prefix typescript/providers/mysql
           cmp spec/sql/mysql/001_idempotencykit_records.sql php/packages/mysql/migrations/001_idempotencykit_records.sql
           composer --working-dir=php/packages/mysql validate --strict --no-check-lock
