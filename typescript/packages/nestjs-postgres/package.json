@@ -1,6 +1,6 @@
 {
   "name": "@idempotencykit/nestjs-postgres",
-  "version": "0.1.0-preview.1",
+  "version": "0.1.0-preview.2",
   "publishConfig": {
     "access": "public",
     "tag": "next",
@@ -22,9 +22,9 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@idempotencykit/core": "0.1.0-preview.1",
-    "@idempotencykit/nestjs": "0.1.0-preview.1",
-    "@idempotencykit/postgres": "0.1.0-preview.1",
+    "@idempotencykit/core": "0.1.0-preview.2",
+    "@idempotencykit/nestjs": "0.1.0-preview.2",
+    "@idempotencykit/postgres": "0.1.0-preview.2",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
     "pg": "^8.23.1"

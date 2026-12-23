@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased — 0.1.0-preview.1 candidate
+## Unreleased — 0.1.0-preview.2 (.NET and Node), 0.1.0-beta.1 (PHP)
+
+- Add MySQL and MariaDB support across .NET, TypeScript and PHP, including ASP.NET Core, EF Core, NestJS and Laravel integrations.
+- Prepare seven Composer distributions with Laravel middleware and Eloquent transaction support.
+- Verify 30 local archives with per-registry inventories and SHA-256 checksums.
+
+## Previous preview.1 preparation
 
 - Prepare `IdempotencyKit.AspNetCore.Standard` as the Standard HTTP NuGet identity to avoid the existing public ID. No assembly, C# namespace, API, version or other package identity changes.
 

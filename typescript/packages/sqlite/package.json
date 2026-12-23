@@ -1,6 +1,6 @@
 {
   "name": "@idempotencykit/sqlite",
-  "version": "0.1.0-preview.1",
+  "version": "0.1.0-preview.2",
   "publishConfig": {
     "access": "public",
     "tag": "next",
@@ -23,7 +23,7 @@
     "prepack": "node ../../scripts/stage-migration.mjs sqlite"
   },
   "dependencies": {
-    "@idempotencykit/core": "0.1.0-preview.1",
+    "@idempotencykit/core": "0.1.0-preview.2",
     "@types/node": "^24.0.0"
   },
   "engines": {

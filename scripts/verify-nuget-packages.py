@@ -116,7 +116,7 @@ if (claim.Status != IdempotencyClaimStatus.Acquired)
     throw new Exception("SQLite smoke claim was not acquired.");
 """, encoding="utf-8")
     if args.include_mysql:
-        assert versions == {"0.1.0-preview.1"}
+        assert versions == {"0.1.0-preview.2"}
         with (cwd / "Program.cs").open("a", encoding="utf-8") as program:
             program.write("""
 Console.WriteLine(typeof(IdempotencyKit.MySql.MySqlTransactionalExecutor));
