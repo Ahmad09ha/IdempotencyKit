@@ -1,134 +1,60 @@
-name: NuGet Trusted Publishing - Protected Preview Release
-
-# No automatic publishing. Only main in the original repository may dispatch.
+name: Protected nuget preview
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Connection check, verify reviewed archives, or publish after approval"
         type: choice
-        options: [connection-check, verify-candidate, publish-preview]
-        default: verify-candidate
-      artifact_run_id:
-        description: "Successful Package Preview workflow run for current main commit"
+        options: [verify-only, publish-preview, connection-check]
+        default: verify-only
+        required: true
+      run_id:
+        description: Successful main InnoDB review run ID
         type: string
         required: false
-      manifest_sha256:
-        description: "Reviewed release-manifest.json SHA-256 (required to publish)"
+      inventory_sha256:
+        description: SHA-256 of reviewed inventory.json
+        type: string
+        required: false
+      package:
+        description: One exact package ID from the inventory
         type: string
         required: false
       confirmation:
-        description: "For publication only, type PUBLISH 0.1.0-preview.2"
+        description: "For writes only, enter PUBLISH 0.1.0-preview.2 <exact package ID>"
         type: string
         required: false
 
 permissions: {}
-
 concurrency:
-  group: nuget-first-preview-release
+  group: protected-nuget-preview
   cancel-in-progress: false
 
 jobs:
   verify-connection:
-    name: Verify OIDC exchange without publishing
     if: github.repository == 'Ahmad09ha/IdempotencyKit' && github.ref == 'refs/heads/main' && inputs.mode == 'connection-check'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
     environment: nuget-release
+    runs-on: ubuntu-24.04
     permissions:
       id-token: write
     steps:
       - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
         with:
           user: AhmadHasan
-      - run: echo "NuGet OIDC exchange succeeded. No package was published."
-
   prepare:
-    name: Verify exact reviewed NuGet archives (no OIDC or registry writes)
     if: github.repository == 'Ahmad09ha/IdempotencyKit' && github.ref == 'refs/heads/main' && inputs.mode != 'connection-check'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
-      contents: read
       actions: read
-    outputs:
-      sums_sha256: ${{ steps.verify.outputs.sums_sha256 }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Verify source run and explicit inputs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.artifact_run_id }}
-          MANIFEST_SHA: ${{ inputs.manifest_sha256 }}
-          MODE: ${{ inputs.mode }}
-          CONFIRMATION: ${{ inputs.confirmation }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
-          if [[ "$MODE" == publish-preview ]]; then
-            [[ "$CONFIRMATION" == 'PUBLISH 0.1.0-preview.2' ]]
-            [[ "$MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          run = json.loads((Path(os.environ["RUNNER_TEMP"]) / "run.json").read_text())
-          assert run["path"] == ".github/workflows/package-preview-ci.yml"
-          assert run["repository"]["full_name"] == os.environ["GITHUB_REPOSITORY"]
-          assert run["head_repository"]["full_name"] == os.environ["GITHUB_REPOSITORY"]
-          assert run["head_branch"] == "main" and run["head_sha"] == os.environ["GITHUB_SHA"]
-          assert run["event"] in ("push", "workflow_dispatch")
-          assert run["status"] == "completed" and run["conclusion"] == "success"
-          PY
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: nuget-preview
-          path: reviewed/nuget
-          run-id: ${{ inputs.artifact_run_id }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: distribution-preflight
-          path: reviewed
-          run-id: ${{ inputs.artifact_run_id }}
-          github-token: ${{ github.token }}
-      - name: Verify manifest and archives; read current registry metadata
-        id: verify
-        env:
-          MANIFEST_SHA: ${{ inputs.manifest_sha256 }}
-          MODE: ${{ inputs.mode }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 scripts/verify-first-nuget-release.py reviewed --source "$GITHUB_SHA" --manifest-sha256 "$MANIFEST_SHA"
-          python3 scripts/release-preflight.py registry reviewed
-          if [[ "$MODE" == publish-preview ]]; then
-            python3 - <<'PY'
-          import json
-          from pathlib import Path
-          rows = json.loads(Path("reviewed/registry-preflight.json").read_text())["packages"]
-          assert len(rows) == 19
-          assert all(r["status"] == "not-publicly-found" for r in rows), "Resolve existing/unknown registry names before first release"
-          PY
-          fi
-          echo "sums_sha256=$(sha256sum reviewed/NUGET-SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: verified-nuget-release
-          path: |
-            reviewed/nuget/*.nupkg
-            reviewed/NUGET-SHA256SUMS
-          if-no-files-found: error
-
-  publish:
-    name: Publish reviewed NuGet preview (requires maintainer approval)
-    if: github.repository == 'Ahmad09ha/IdempotencyKit' && github.ref == 'refs/heads/main' && inputs.mode == 'publish-preview' && inputs.confirmation == 'PUBLISH 0.1.0-preview.2'
+      contents: read
+    uses: ./.github/workflows/select-release.yml
+    with:
+      kind: nuget
+      run_id: ${{ inputs.run_id }}
+      inventory_sha256: ${{ inputs.inventory_sha256 }}
+      package: ${{ inputs.package }}
+  deliver:
+    if: inputs.mode == 'publish-preview' && inputs.confirmation == format('PUBLISH 0.1.0-preview.2 {0}', inputs.package)
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: nuget-release
     permissions:
@@ -136,35 +62,32 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: verified-nuget-release
-          path: reviewed
-      - name: Check exact reviewed hashes before obtaining short-lived credentials
-        working-directory: reviewed
+          name: selected-${{ github.run_attempt }}
+          path: payload
+      - name: Recheck confirmation, exact file set and verified hashes
+        working-directory: payload
         env:
-          SUMS_SHA: ${{ needs.prepare.outputs.sums_sha256 }}
-        shell: bash
+          ENABLED_SHA: ${{ vars.APPROVED_RELEASE_SHA }}
+          EXPECTED: ${{ needs.prepare.outputs.digest }}
+          CONFIRM: ${{ inputs.confirmation }}
+          PACKAGE: ${{ inputs.package }}
         run: |
           set -euo pipefail
-          [[ "$SUMS_SHA" =~ ^[0-9a-f]{64}$ ]]
-          printf '%s  NUGET-SHA256SUMS\n' "$SUMS_SHA" | sha256sum --check -
-          sha256sum --check NUGET-SHA256SUMS
-          [[ "$(wc -l < NUGET-SHA256SUMS)" -eq 11 ]]
-          dotnet --version
-      - name: Obtain temporary scoped NuGet credential
+          [[ "$ENABLED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$CONFIRM" == "PUBLISH 0.1.0-preview.2 $PACKAGE" && "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          [[ -z "$(find selected -type l -print -quit)" ]]
+          (cd selected && find . -type f -print0 | sort -z | xargs -0 sha256sum) > actual
+          [[ "$(sha256sum actual | cut -d ' ' -f1)" == "$EXPECTED" ]]
+          cat actual
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
         id: login
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
         with:
           user: AhmadHasan
-      - name: Push exact archives in dependency order
-        working-directory: reviewed
+      - name: Push one exact NuGet archive
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        shell: bash
         run: |
           set -euo pipefail
-          [[ -n "$NUGET_API_KEY" ]]
-          while read -r hash file; do
-            [[ "$file" =~ ^nuget/IdempotencyKit\.[A-Za-z.]+\.0\.1\.0-preview\.1\.nupkg$ ]]
-            dotnet nuget push "$file" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
-          done < NUGET-SHA256SUMS
-          echo "Eleven pushes completed; verify indexing and package ownership before announcing."
+          files=(payload/selected/*.nupkg)
+          [[ -n "$NUGET_API_KEY" && ${#files[@]} == 1 && -f "${files[0]}" ]]
+          dotnet nuget push "${files[0]}" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json

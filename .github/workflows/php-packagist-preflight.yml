@@ -1,11 +1,12 @@
 name: PHP Composer preflight (no publish)
 
 on:
+  workflow_dispatch:
   pull_request:
-    paths: ['scripts/preview-inventory.py', 'php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
+    paths: ['scripts/*release-gate.py', 'scripts/preview-inventory.py', 'php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
   push:
     branches: [main]
-    paths: ['scripts/preview-inventory.py', 'php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
+    paths: ['scripts/*release-gate.py', 'scripts/preview-inventory.py', 'php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
 
 permissions:
   contents: read
@@ -64,6 +65,7 @@ jobs:
         if: matrix.php == '8.3' && matrix.laravel == '12'
         run: |
           python3 scripts/preview-inventory.py packagist "$RUNNER_TEMP/composer-beta" "$GITHUB_SHA" 0.1.0-beta.1
+          python3 scripts/test-release-gate.py packagist "$RUNNER_TEMP/composer-beta" "$GITHUB_SHA"
           (cd "$RUNNER_TEMP/composer-beta" && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: matrix.php == '8.3' && matrix.laravel == '12'

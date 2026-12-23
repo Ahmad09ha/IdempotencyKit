@@ -49,6 +49,8 @@ The regular database workflows cover live PostgreSQL and SQL Server.
 Resolved framework versions are recorded in CI. This matrix exercises current
 compatible releases and does not certify every historical patch.
 
+The [delivery workflow](RELEASING.md#packagist) verifies every split against tracked source files. The preflight remains read-only.
+
 ## Before a separately authorized publication
 
 1. Confirm Packagist vendor ownership and all seven names. A public 404 only
