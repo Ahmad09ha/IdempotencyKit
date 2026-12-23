@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <Description>MySQL Standard-mode store and atomic same-transaction business operation executor.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" Version="2.6.1" />
+    <ProjectReference Include="../../src/IdempotencyKit.Core/IdempotencyKit.Core.csproj" />
+    <None Include="../../../spec/sql/mysql/001_idempotencykit_records.sql" Pack="true" PackagePath="sql/mysql/" />
+  </ItemGroup>
+</Project>
