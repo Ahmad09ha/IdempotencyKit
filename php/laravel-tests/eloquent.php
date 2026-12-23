@@ -51,7 +51,11 @@ if ($provider === 'sqlite') {
 } else {
     check($provider === getenv('IDEMPOTENCYKIT_INTEROP_PROVIDER'), 'wrong provider');
     require __DIR__.'/provider.php';
-    $identity = $provider === 'postgres' ? 'bigserial PRIMARY KEY' : 'bigint IDENTITY(1,1) PRIMARY KEY';
+    $identity = match ($provider) {
+        'postgres' => 'bigserial PRIMARY KEY',
+        'mysql' => 'bigint AUTO_INCREMENT PRIMARY KEY',
+        'sqlserver' => 'bigint IDENTITY(1,1) PRIMARY KEY',
+    };
 }
 $orm = new EloquentTransactionalExecutor($executor);
 $hash = static fn(string $value) => 'v1:'.hash('sha256', $value);
@@ -96,7 +100,8 @@ try {
     },60000);
     throw new RuntimeException('Expected check violation');
 } catch (PDOException $e) {
-    check(str_starts_with((string)$e->getCode(), '23'), 'unexpected SQL error '.$e->getMessage());
+    check(str_starts_with((string)$e->getCode(), '23')
+        || ($provider === 'mysql' && in_array($e->errorInfo[1] ?? null, [3819, 4025], true)), 'unexpected SQL error '.$e->getMessage());
 }
 check($count('ik_model_orders') === $case['orders'] && $count('idempotencykit_records') === $before+$case['records'], 'rollback both tables');
 $retry = $orm->execute($key, $hash('4'), static function($s) {

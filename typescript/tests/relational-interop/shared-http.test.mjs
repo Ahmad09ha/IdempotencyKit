@@ -16,8 +16,9 @@ import { runHttpSoak, soakSeconds } from "../support/http-soak.mjs";
 import pg from "pg";
 import sql from "mssql";
 import {
-  Controller, Post, Module, Inject, Injectable, Req, Res, UseGuards, UnauthorizedException,
+  Controller, Post, Module, Inject, Injectable, Req, Res, UseGuards, UnauthorizedException, ForbiddenException,
 } from "@nestjs/common";
+import { IdempotencyKitModule, Idempotent } from "@idempotencykit/nestjs";
 import { NestFactory } from "@nestjs/core";
 import { computeScopeKey, computeRequestFingerprint } from "@idempotencykit/core";
 import { PostgresTransactionalExecutor, PostgresIdempotencyStore } from "@idempotencykit/postgres";
@@ -27,10 +28,12 @@ import { PostgresTransactionalHttpModule, PostgresTransactionalHttpService } fro
 import { SqlServerTransactionalHttpModule, SqlServerTransactionalHttpService } from "@idempotencykit/nestjs-sqlserver";
 
 const provider = process.env.IDEMPOTENCYKIT_INTEROP_PROVIDER;
-assert.ok(["postgres", "sqlserver"].includes(provider), "Run the dedicated relational interop CI.");
+assert.ok(["postgres", "sqlserver", "mysql"].includes(provider), "Run the dedicated relational interop CI.");
+const mysql = provider === "mysql" ? await import("../../providers/mysql/http-lab.mjs") : null;
 const pgMode = provider === "postgres";
 const stress = process.env.IDEMPOTENCYKIT_STRESS === "1";
 const poolLimit = stress ? 8 : 20;
+const admission = mysql ? new mysql.MySqlTransactionQueue(poolLimit, 128, 3000) : null;
 const scopeNamespace = "relational-http-crash-test";
 const operationId = "create-order";
 const subject = "crash-test-user";
@@ -175,7 +178,12 @@ function assertReplay(r, original) {
 async function readState(key) {
   const scope = scopeFor(key);
   let orders, records;
-  if (pgMode) {
+  if (mysql) {
+    [orders] = await pool.execute("SELECT id, quantity FROM ik_crash_orders WHERE request_key=?", [key]);
+    [records] = await pool.execute(
+      "SELECT scope_key_hash, request_fingerprint, state, response_body FROM idempotencykit_records WHERE scope_key_hash=?",
+      [scope]);
+  } else if (pgMode) {
     orders = (await pool.query("SELECT id, quantity FROM ik_crash_orders WHERE request_key=$1", [key])).rows;
     records = (await pool.query(
       "SELECT scope_key_hash, request_fingerprint, state, response_body FROM idempotencykit_records WHERE scope_key_hash=$1",
@@ -206,14 +214,15 @@ class TestAuth {
   canActivate(context) {
     const req = context.switchToHttp().getRequest();
     if (req.headers["x-test-user"] !== subject) throw new UnauthorizedException();
+    if (mysql && req.headers['x-deny']) throw new ForbiddenException();
     req.user = { id: subject, tenantId: tenant };
     return true;
   }
 }
 Injectable()(TestAuth);
 
-const HttpModule = pgMode ? PostgresTransactionalHttpModule : SqlServerTransactionalHttpModule;
-const HttpService = pgMode ? PostgresTransactionalHttpService : SqlServerTransactionalHttpService;
+const HttpModule = mysql ? mysql.MySqlTransactionalHttpModule : pgMode ? PostgresTransactionalHttpModule : SqlServerTransactionalHttpModule;
+const HttpService = mysql ? mysql.MySqlTransactionalHttpService : pgMode ? PostgresTransactionalHttpService : SqlServerTransactionalHttpService;
 class Orders {
   constructor(service) { this.service = service; }
   async create(req, res) {
@@ -221,7 +230,10 @@ class Orders {
       const id = randomUUID().replaceAll("-", "");
       const key = request.headers["idempotency-key"];
       const { quantity, fixtureResponse } = JSON.parse(raw);
-      if (pgMode) {
+      if (mysql) {
+        await transaction.execute("INSERT INTO ik_crash_orders (id, request_key, quantity) VALUES (?,?,?)",
+          [id, key, quantity]);
+      } else if (pgMode) {
         await transaction.query("INSERT INTO ik_crash_orders (id, request_key, quantity) VALUES ($1,$2,$3)",
           [id, key, quantity]);
       } else {
@@ -254,7 +266,12 @@ before(async () => {
   const migration = await readFile(new URL(
     "../../../spec/sql/" + provider + "/001_idempotencykit_records.sql", import.meta.url,
   ), "utf8");
-  if (pgMode) {
+  if (mysql) {
+    pool = mysql.createLabPool(poolLimit);
+    dotnetConnection = "Server=127.0.0.1;Database=ik_lab;User ID=ik;Password=ik_tests_only;SslMode=None";
+    await pool.query(migration);
+    await pool.query("CREATE TABLE ik_crash_orders (id varchar(32) PRIMARY KEY, request_key varchar(100) NOT NULL, quantity int NOT NULL, INDEX(request_key)) ENGINE=InnoDB");
+  } else if (pgMode) {
     const url = new URL(process.env.IDEMPOTENCYKIT_INTEROP_POSTGRES_URL);
     assert.equal(url.hostname, "127.0.0.1");
     assert.equal(url.pathname, "/idk_interop");
@@ -295,13 +312,29 @@ before(async () => {
     await pool.request().query("CREATE TABLE dbo.ik_crash_orders (id varchar(32) PRIMARY KEY, request_key varchar(100) NOT NULL, quantity int NOT NULL)");
   }
   if(stress) dotnetConnection += pgMode ? ";Maximum Pool Size=8;Timeout=3" : ";Max Pool Size=8;Connect Timeout=3";
-  const executor = pgMode ? new PostgresTransactionalExecutor(pool, 300) :
+  const executor = mysql ? new mysql.MySqlTransactionalExecutor(pool, 1000, admission) : pgMode ? new PostgresTransactionalExecutor(pool, 300) :
     new SqlServerTransactionalExecutor(pool, 300);
   class FixtureModule {}
-  Module({ imports: [HttpModule.forRoot({
+  const standardImports = [], controllers = [Orders];
+  if (mysql) {
+    class Quotes {
+      create() { return {id:randomUUID().replaceAll("-", "")}; }
+    }
+    Controller("quotes")(Quotes);
+    UseGuards(TestAuth)(Quotes);
+    const descriptor = Object.getOwnPropertyDescriptor(Quotes.prototype, "create");
+    Post()(Quotes.prototype, "create", descriptor);
+    Idempotent("create-quote")(Quotes.prototype, "create", descriptor);
+    controllers.push(Quotes);
+    standardImports.push(IdempotencyKitModule.forRoot({
+      namespace:scopeNamespace, store:new mysql.MySqlIdempotencyStore(pool),
+      resolveCaller:req => ({principalId:req.user.id, tenantId:req.user.tenantId}),
+    }));
+  }
+  Module({ imports: [...standardImports, HttpModule.forRoot({
     namespace: scopeNamespace, executor, retentionMs: 3600000,
     resolveCaller: req => ({ principalId: req.user.id, tenantId: req.user.tenantId }),
-  })], controllers: [Orders] })(FixtureModule);
+  })], controllers })(FixtureModule);
   app = await NestFactory.create(FixtureModule, { rawBody: true, logger: false });
   await app.listen(0, "127.0.0.1");
   nestBase = "http://127.0.0.1:" + app.getHttpServer().address().port;
@@ -313,8 +346,34 @@ after(async () => {
   gate?.release.resolve();
   await Promise.allSettled([...hosts].map(host => host.stop()));
   try { await app?.close(); }
-  finally { if (pool) await (pgMode ? pool.end() : pool.close()); }
+  finally { if (pool) await (pgMode || mysql ? pool.end() : pool.close()); }
 }, { timeout: 30000 });
+
+test("MySQL Standard mode replays across every framework pair", {skip:!mysql, timeout:60000}, async () => {
+  async function quote(base, key, raw, auth=true) {
+    const headers = {"Content-Type":"application/json","Idempotency-Key":key};
+    if (auth) headers["X-Test-User"] = subject;
+    const result = await fetch(base + "/quotes", {method:"POST", body:raw, headers, signal:AbortSignal.timeout(10000)});
+    return {status:result.status, bytes:await result.text()};
+  }
+  for (const first of bases()) {
+    const key = newKey();
+    const original = await quote(first,key,body);
+    assert.equal(original.status,201,original.bytes);
+    assert.match(JSON.parse(original.bytes).id,/^[a-f0-9]{32}$/);
+    for (const second of bases().filter(base => base !== first)) {
+      assert.deepEqual(await quote(second,key,reordered),original);
+      assert.equal((await quote(second,key,changed)).status,422);
+      assert.equal((await quote(second,key,body,false)).status,401);
+    }
+    const scope = computeScopeKey({namespace:scopeNamespace, operationId:"create-quote",
+      principalId:subject, tenantId:tenant, clientKey:key});
+    const [rows] = await pool.execute("SELECT state,response_body FROM idempotencykit_records WHERE scope_key_hash=?", [scope]);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].state,"completed");
+    assert.equal(rows[0].response_body.toString(),original.bytes);
+  }
+});
 
 test("Shared HTTP runtimes replay exact bytes, headers and canonical fingerprints", { timeout: 60000 }, async () => {
   for (const [first, second] of bases().flatMap(a => bases().filter(b => a !== b).map(b => [a,b]))) {
@@ -324,6 +383,13 @@ test("Shared HTTP runtimes replay exact bytes, headers and canonical fingerprint
     assertReplay(await request(second, key, reordered), original);
     assert.equal((await request(second, key, changed)).status, 422);
     assert.equal((await request(second, key, body, false)).status, 401);
+    if (mysql) {
+      const denied = await fetch(second + route, {method:"POST", body, signal:AbortSignal.timeout(10000),
+        headers:{"Content-Type":"application/json", "Idempotency-Key":key, "X-Test-User":subject, "X-Deny":"1"}});
+      assert.equal(denied.status, 403);
+      await denied.arrayBuffer();
+      assertReplay(await request(second,key),original);
+    }
     await assertDurable(key, original);
   }
 });
@@ -413,12 +479,20 @@ test("sustained three-level HTTP load across each runtime", {skip:!stress,timeou
     ["dotnet",dotnetBase,runningHost.pid,"Kestrel process RSS"],
     ["node",nestBase,process.pid,"NestJS + test/load-client process RSS"],
   ]){
-    await runSustainedHttpStress({provider,runtime,
+    const stressResult = await runSustainedHttpStress({provider,runtime,
       request:(k,kind)=>request(base,k,kind==="changed"?changed:kind==="reordered"?reordered:body),
       verify:assertDurable,readRss:()=>readRssMiB(pid),memScope,
-      readPool:runtime==="node"?()=>pgMode?
+      readPool:runtime==="node" && mysql ? () => admission.snapshot() :
+        runtime==="node"?()=>pgMode?
         {total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount}:
         {size:pool.size,available:pool.available,borrowed:pool.borrowed,pending:pool.pending}:()=>null});
+    if (mysql && runtime === "node") {
+      assert.deepEqual(admission.snapshot(), {active:0, waiting:0});
+      for (const report of stressResult.reports) {
+        assert.equal(report.statuses.transport ?? 0, 0);
+        assert.equal(report.statuses[503] ?? 0, 0, "Unexpected refusal under bounded load");
+      }
+    }
   }
 });
 
@@ -443,7 +517,10 @@ test("exhaust NestJS connection pool then recover without duplicate writes", {sk
   const newOperation=newKey();
   try{
     for(let i=0;i<poolLimit;i++){
-      if(pgMode){
+      if(mysql){
+        const client=await pool.getConnection();
+        leases.push(()=>client.release());
+      }else if(pgMode){
         const client=await pool.connect();
         leases.push(()=>client.release());
       }else{
@@ -453,7 +530,8 @@ test("exhaust NestJS connection pool then recover without duplicate writes", {sk
       }
     }
     // Real driver occupancy, not an artificial mocked timeout.
-    if(pgMode){assert.equal(pool.totalCount,poolLimit);assert.equal(pool.idleCount,0);}
+    if(mysql) assert.equal(leases.length,poolLimit);
+    else if(pgMode){assert.equal(pool.totalCount,poolLimit);assert.equal(pool.idleCount,0);}
     else assert.equal(pool.borrowed,poolLimit);
     const responses=await Promise.all([request(nestBase,newOperation),request(nestBase,oldKey)]);
     for(const r of responses)assertUnavailable(r);
@@ -575,19 +653,21 @@ async function laravelLab(engine, file, state) {
     await verify(hot, results[0]);
 
     let index = 0;
-    await runSustainedHttpStress({
+    const options = {
       provider: engine, runtime, verify,
       request: (key, kind) => request(live[index++ % live.length].base, key,
         kind === "changed" ? changed : kind === "reordered" ? reordered : body),
       readRss: () => live.reduce((sum, host) => sum + readRssMiB(host.pid), 0),
       memScope: "Four PHP server processes, summed RSS",
-    });
+    };
+    await runSustainedHttpStress(options);
+    if (mysql && soakSeconds()) await runHttpSoak(options);
   } finally {
     await Promise.all(workers.map(host => host.stop()));
   }
 }
 
-test("Laravel recovery and sustained relational load", {skip: !laravelRecovery, timeout: 300000},
+test("Laravel recovery and sustained relational load", {skip: !laravelRecovery, timeout: 650000},
   () => laravelLab(provider, "", readState));
 
 test("Laravel recovery and sustained SQLite load", {skip: !laravelRecovery || !pgMode, timeout: 300000}, async () => {
@@ -619,7 +699,8 @@ test("actual disposable database stop/start: fail closed and same-key recovery",
   const run=promisify(execFile);
   const docker=async(...args)=>(await run("docker",args,{timeout:45000})).stdout.trim();
   const image=await docker("inspect","--format","{{.Config.Image}}",container);
-  assert.equal(image,pgMode?"postgres:17":"mcr.microsoft.com/mssql/server:2022-latest");
+  if (mysql) assert.ok(["mysql:8.4","mariadb:11.4"].includes(image));
+  else assert.equal(image,pgMode?"postgres:17":"mcr.microsoft.com/mssql/server:2022-latest");
   const oldKey=newKey(),original=await request(dotnetBase,oldKey);
   assertCreated(original);
   assertReplay(await request(nestBase,oldKey),original);
@@ -656,7 +737,7 @@ test("actual disposable database stop/start: fail closed and same-key recovery",
   const deadline=performance.now()+60000;
   for(;;){
     try{
-      if(pgMode)await pool.query("SELECT 1");else await pool.request().query("SELECT 1");
+      if(pgMode || mysql)await pool.query("SELECT 1");else await pool.request().query("SELECT 1");
       break;
     }catch(e){if(performance.now()>deadline)throw e;await sleep(1000);}
   }
@@ -680,7 +761,7 @@ test("actual disposable database stop/start: fail closed and same-key recovery",
   console.log("IDK_DATABASE_RECOVERY "+provider+" original replay + "+(3+phpKeys.length)+" safe recoveries");
 });
 
-test("read-only operational health report classifies live, expired and uncertain records", {skip:!stress,timeout:30000},async()=>{
+test("read-only operational health report classifies live, expired and uncertain records", {skip:!stress || !!mysql,timeout:30000},async()=>{
   const query=await readFile(new URL("../../../ops/sql/"+provider+"/record-health.sql",import.meta.url),"utf8");
   const store=pgMode?new PostgresIdempotencyStore(pool):new SqlServerIdempotencyStore(pool);
   await verifyOperationalReport({provider,store,
@@ -741,11 +822,16 @@ test("time-bounded soak with sampled memory and drained pools", {skip:soakSecond
     ["dotnet",dotnetBase,runningHost.pid,"Kestrel process RSS"],
     ["node",nestBase,process.pid,"NestJS + test/load-client process RSS"],
   ]){
-    await runHttpSoak({provider,runtime,
+    const soak = await runHttpSoak({provider,runtime,
       request:(k,kind)=>request(base,k,kind==="changed"?changed:kind==="reordered"?reordered:body),
       verify:assertDurable,readRss:()=>readRssMiB(pid),memScope,
-      readPool:runtime==="node"?()=>pgMode?
+      readPool:runtime==="node" && mysql ? () => admission.snapshot() :
+        runtime==="node"?()=>pgMode?
         {total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount}:
         {size:pool.size,available:pool.available,borrowed:pool.borrowed,pending:pool.pending}:()=>null});
+    if (mysql && runtime === "node") {
+      assert.equal(soak.report.statuses[503] ?? 0, 0);
+      assert.deepEqual(admission.snapshot(), {active:0, waiting:0});
+    }
   }
 });

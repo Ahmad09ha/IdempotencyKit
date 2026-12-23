@@ -1,3 +1,5 @@
+import { MySqlTransactionQueue } from "./transaction-queue.js";
+export { MySqlTransactionQueue };
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type {
@@ -164,7 +166,8 @@ export class MySqlIdempotencyStore implements IdempotencyStore {
 }
 
 export class MySqlTransactionalExecutor implements TransactionalIdempotencyExecutor<PoolConnection> {
-  constructor(private readonly pool: Pool, private readonly claimLockTimeoutMs = 2000) {
+  constructor(private readonly pool: Pool, private readonly claimLockTimeoutMs = 2000,
+    private readonly queue?: MySqlTransactionQueue) {
     validateMs(claimLockTimeoutMs, 30000);
   }
 
@@ -173,6 +176,13 @@ export class MySqlTransactionalExecutor implements TransactionalIdempotencyExecu
     validateHash(key);
     validateHash(fingerprint);
     validateMs(retentionMs, ONE_YEAR_MS);
+    const attempt = () => this.executeAdmitted(key, fingerprint, operation, retentionMs);
+    return this.queue ? this.queue.run(attempt) : attempt();
+  }
+
+  private async executeAdmitted(key: string, fingerprint: string,
+    operation: (db: PoolConnection) => Promise<StoredHttpResponse>,
+    retentionMs: number): Promise<TransactionalIdempotencyResult> {
     const db = await this.pool.getConnection();
     let reusable = false;
     try {
