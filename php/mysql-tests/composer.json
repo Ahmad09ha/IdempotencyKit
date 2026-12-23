@@ -1,0 +1,26 @@
+{
+    "name": "idempotencykit/mysql-tests",
+    "type": "project",
+    "description": "MySQL and MariaDB fixture",
+    "license": "MIT",
+    "require": {
+        "idempotencykit/mysql": "^0.1@dev",
+        "idempotencykit/core": "^0.1@dev"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../packages/*",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "idempotencykit/core": "0.1.x-dev",
+                    "idempotencykit/mysql": "0.1.x-dev"
+                }
+            }
+        },
+        {
+            "packagist.org": false
+        }
+    ]
+}
