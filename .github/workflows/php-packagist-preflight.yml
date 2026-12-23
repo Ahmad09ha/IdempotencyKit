@@ -2,10 +2,10 @@ name: PHP Composer preflight (no publish)
 
 on:
   pull_request:
-    paths: ['php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
+    paths: ['scripts/preview-inventory.py', 'php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
   push:
     branches: [main]
-    paths: ['php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
+    paths: ['scripts/preview-inventory.py', 'php/**', 'spec/**', 'LICENSE', '.github/workflows/php-packagist-preflight.yml']
 
 permissions:
   contents: read
@@ -45,6 +45,8 @@ jobs:
           odbcinst -q -d -n 'ODBC Driver 18 for SQL Server'
 
       - name: Verify isolated preview and stable dependency resolution
+        env:
+          IDK_BETA_OUTPUT: ${{ runner.temp }}/composer-beta
         run: |
           php --version
           composer --version
@@ -58,3 +60,15 @@ jobs:
             echo "Packagist idempotencykit/$name HTTP $status"
             if [ "$status" != 404 ]; then echo "::warning::Review registry status for $name before release"; fi
           done
+      - name: Inventory tested beta distributions
+        if: matrix.php == '8.3' && matrix.laravel == '12'
+        run: |
+          python3 scripts/preview-inventory.py packagist "$RUNNER_TEMP/composer-beta" "$GITHUB_SHA" 0.1.0-beta.1
+          (cd "$RUNNER_TEMP/composer-beta" && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: matrix.php == '8.3' && matrix.laravel == '12'
+        with:
+          name: review-packagist-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: ${{ runner.temp }}/composer-beta/

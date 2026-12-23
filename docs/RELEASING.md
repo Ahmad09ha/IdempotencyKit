@@ -1,11 +1,20 @@
 # Build, verify and publish IdempotencyKit
 
-The current release automation covers **11 NuGet packages for .NET 10** and **eight npm packages for Node 24 (ES modules)**. NestJS HTTP packages target NestJS 12 on Express. Select just the library and provider you use; do not publish the root workspace or either Orders sample. The first candidate version is `0.1.0-preview.1`, not a stable release.
+The current release automation covers **11 NuGet packages for .NET 10** and **eight npm packages for Node 24 (ES modules)**. NestJS HTTP packages target NestJS 12 on Express. Select just the library and provider you use; do not publish the root workspace or either Orders sample. The .NET and npm candidate is `0.1.0-preview.2`. Composer simulates `0.1.0-beta.1`.
 
 The [expanded InnoDB compatibility checks](MYSQL_MARIADB.md#local-package-verification)
 prepare 14 NuGet, nine npm and seven Composer packages locally. The protected
 publication lists have not been expanded. Confirm registry ownership, review
 the additional artifacts and approve any release separately.
+
+## Current review scope
+
+The [previous inventory](https://github.com/Ahmad09ha/IdempotencyKit/actions/runs/51376081945) found preview.1 on all eleven original NuGet IDs. Do not reuse it. Review the three seven-day Actions artifacts named `review-<registry>-<sha>` from the same commit. Each contains the tested archives, `inventory.json` and `SHA256SUMS`. Run `sha256sum -c SHA256SUMS` inside each extracted directory. For pull requests the SHA identifies the GitHub test merge. Rebuild and verify on main before any release decision.
+
+- NuGet and npm review artifacts include MySQL. The protected 19-package manifest excludes it. Never use the current manual workflow for a full 30-package rollout.
+- npm preflight performs no staging. Confirm scope permissions, package publisher setup and 2FA separately.
+- Composer ZIPs simulate seven versioned distributions. Prepare and verify the seven independent repository roots as described in [PHP preparation](PHP_PACKAGIST.md). Keep version fields out of composer.json.
+- Verify registry ownership, version availability, dependency terms and security review before separate approval. HTTP 404 cannot establish ownership.
 
 ## 1. Preview without publishing
 
@@ -53,7 +62,7 @@ Publish only the exact verified archives from the approved source and manifest, 
 Wait for validation/indexing and confirm the version on NuGet.org before installing in a clean app. In Visual Studio or Rider's NuGet UI, select nuget.org and enable prerelease packages. The CLI equivalent for SQLite HTTP is:
 
 ~~~bash
-dotnet package add IdempotencyKit.AspNetCore.Sqlite --version 0.1.0-preview.1
+dotnet package add IdempotencyKit.AspNetCore.Sqlite --version 0.1.0-preview.2
 ~~~
 
 For EF Core, also add the separate `IdempotencyKit.EntityFrameworkCore.Sqlite` package if needed. PostgreSQL/SQL Server have equivalent packages. For Standard mode, choose `IdempotencyKit.AspNetCore.Standard` and the desired provider core instead. The C# namespace and assembly are still `IdempotencyKit.AspNetCore`. Run the provider migration using your deployment process; package installation alone is not a database migration.
@@ -65,7 +74,7 @@ Use the staged bootstrap procedure below after explicit authorization. Do not di
 Verify in a fresh NestJS 12 + Express project. For SQLite HTTP:
 
 ~~~bash
-npm install @idempotencykit/nestjs-sqlite@0.1.0-preview.1
+npm install @idempotencykit/nestjs-sqlite@0.1.0-preview.2
 ~~~
 
 The framework peer dependencies belong to the host app; provider core and internal dependencies are installed from npm. Add the provider core as a direct dependency if your application also imports it to initialize the database. For Standard mode, use `@idempotencykit/nestjs` and the desired database provider. Follow the [integration examples](GETTING_STARTED.md) to wire trusted app authentication, the required raw JSON body and PostgreSQL/SQL Server migrations or SQLite initialization.
@@ -87,7 +96,7 @@ Sources: [NuGet trusted publishing](https://learn.microsoft.com/en-us/nuget/nuge
 
 The maintainer explicitly approved MIT on 2026-11-25. Original project code and documentation are licensed under the [MIT License](../LICENSE) with the collective copyright notice `Copyright (c) 2026 IdempotencyKit contributors`, consistent with the existing package author metadata. MIT allows commercial use, modification and redistribution subject to retaining the copyright and permission notices; it disclaims warranties. It does not relicense third-party dependencies or imply that third-party permissions or independent security review have been audited.
 
-## 8. Approved candidate identity — publication blocked
+## 8. Historical preview.1 identity review
 
 The [verified public registry preflight](https://github.com/Ahmad09ha/IdempotencyKit/actions/runs/45614664107) reported one existing public NuGet ID, `IdempotencyKit.AspNetCore`; the other ten NuGet IDs and eight npm names were not publicly found. The maintainer approved `IdempotencyKit.AspNetCore.Standard` as the alternative if the old name is not theirs. Actual ownership could not be established from public metadata. This branch prepares the safer alternative for review rather than assuming the right to publish under the existing name.
 
@@ -129,6 +138,6 @@ References: [npm trusted publishers](https://docs.npmjs.com/trusted-publishers/)
 
 The candidate branch builds all 19 archives with the eight library manifests prepared for publication, while the protected workflows still cannot push or stage packages. `Package Preview (No Publish)` verifies explicit candidate metadata, root/sample private flags, MIT text, the exact package family, and records checksums plus source SHA. Preserve the artifacts from one successful run. Do not merge or publish merely because CI is green; review the release contents, scope/rights, remaining risks and separate explicit registry-write authorization first. If a new source commit is selected, rebuild and verify it before releasing.
 
-## 10. Proposed protected NuGet first-publish workflow
+## 10. Protected NuGet workflow for the original eleven packages
 
-This draft must not be merged or dispatched in publish mode without explicit maintainer authorization and confirmation of the dependency-only distribution terms. Do NuGet first, npm staged bootstrap second. The NuGet workflow verifies the successful Package Preview run for exactly the dispatched main SHA, checks the manifest and all eleven NuGet archives in dependency order, and rechecks read-only registry metadata. Use `verify-candidate` first with the successful main package workflow run ID; note the printed MANIFEST_SHA256 and review the artifacts/CI. This mode has no OIDC or registry writes. Once separately approved, use `publish-preview`, the same run ID, the reviewed manifest hash, and type `PUBLISH 0.1.0-preview.1`; approve the protected `nuget-release` deployment only if everything matches. The job downloads the exact verified files and checks SHA-256 before requesting the short-lived credential. No automatic triggers and no long-lived API key. If any push fails, stop and reconcile each package's exact version and owner; do not rerun blindly or use skip-duplicate. Check indexing and install by explicit prerelease version after successful publication. No npm staging or publication is performed by this workflow.
+This draft must not be merged or dispatched in publish mode without explicit maintainer authorization and confirmation of the dependency-only distribution terms. Do NuGet first, npm staged bootstrap second. The NuGet workflow verifies the successful Package Preview run for exactly the dispatched main SHA, checks the manifest and all eleven NuGet archives in dependency order, and rechecks read-only registry metadata. Use `verify-candidate` first with the successful main package workflow run ID; note the printed MANIFEST_SHA256 and review the artifacts/CI. This mode has no OIDC or registry writes. Once separately approved, use `publish-preview`, the same run ID, the reviewed manifest hash, and type `PUBLISH 0.1.0-preview.2`; approve the protected `nuget-release` deployment only if everything matches. The job downloads the exact verified files and checks SHA-256 before requesting the short-lived credential. No automatic triggers and no long-lived API key. If any push fails, stop and reconcile each package's exact version and owner; do not rerun blindly or use skip-duplicate. Check indexing and install by explicit prerelease version after successful publication. No npm staging or publication is performed by this workflow.

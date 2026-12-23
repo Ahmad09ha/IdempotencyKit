@@ -1,12 +1,12 @@
 # Provider quick start — unpublished preview
 
-Licensed under [MIT](../LICENSE). The registry IDs in this guide are current **candidate** IDs, not published packages; the Standard NuGet ID is the approved alternative candidate, pending registry/account verification (see [release guide](RELEASING.md)).
+Licensed under [MIT](../LICENSE). Use local artifacts to test this candidate.
 
 Choose a mode **before** wiring a route. Standard mode coordinates a claim and a separately executed handler; lease loss is uncertain and is not automatically retried. Transactional mode atomically stores the result with business SQL **on the supplied connection/transaction**. External payment/email/message side effects are outside that transaction. Do not stack Standard annotations on a Transactional endpoint.
 
 ## Choose the supported packages
 
-All packages currently build as local `0.1.0-preview.1` artifacts; no NuGet/npm registry release exists. See [pack and install locally](RELEASING.md). The names below are package IDs, not a promise of registry availability.
+Build .NET and npm packages at `0.1.0-preview.2` and simulate Composer `0.1.0-beta.1`. See [local installation](RELEASING.md).
 
 | Provider | ASP.NET Core 10 Transactional HTTP | NestJS 12 / Express / Node 24 Transactional HTTP | Provider core / EF Core |
 | --- | --- | --- | --- |

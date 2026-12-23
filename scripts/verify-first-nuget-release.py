@@ -6,7 +6,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-VERSION = "0.1.0-preview.1"
+VERSION = "0.1.0-preview.2"
 PROVIDERS = ("Postgres", "SqlServer", "Sqlite")
 ORDER = ["IdempotencyKit.Core", "IdempotencyKit.AspNetCore.Standard"]
 ORDER += ["IdempotencyKit." + p for p in PROVIDERS]

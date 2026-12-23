@@ -18,7 +18,7 @@ on:
         type: string
         required: false
       confirmation:
-        description: "For publication only, type PUBLISH 0.1.0-preview.1"
+        description: "For publication only, type PUBLISH 0.1.0-preview.2"
         type: string
         required: false
 
@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           if [[ "$MODE" == publish-preview ]]; then
-            [[ "$CONFIRMATION" == 'PUBLISH 0.1.0-preview.1' ]]
+            [[ "$CONFIRMATION" == 'PUBLISH 0.1.0-preview.2' ]]
             [[ "$MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
           fi
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
@@ -126,7 +126,7 @@ jobs:
 
   publish:
     name: Publish reviewed NuGet preview (requires maintainer approval)
-    if: github.repository == 'Ahmad09ha/IdempotencyKit' && github.ref == 'refs/heads/main' && inputs.mode == 'publish-preview' && inputs.confirmation == 'PUBLISH 0.1.0-preview.1'
+    if: github.repository == 'Ahmad09ha/IdempotencyKit' && github.ref == 'refs/heads/main' && inputs.mode == 'publish-preview' && inputs.confirmation == 'PUBLISH 0.1.0-preview.2'
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 10

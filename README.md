@@ -2,7 +2,7 @@
 
 **One HTTP idempotency contract. ASP.NET Core and NestJS implementations; PHP HTTP and three PHP database providers in development.**
 
-> **Project status:** Standard-mode HTTP, PostgreSQL/SQL Server 2022/SQLite stores and explicit same-database Transactional APIs, EF Core 10 bridges, and provider-specific ASP.NET Core and NestJS Express endpoints are implemented. Both Orders samples now run a real protected SQLite write. The preview build prepares 11 NuGet and eight npm packages; none have been published. See [getting started](docs/GETTING_STARTED.md), [شرح المشروع بالعربي](docs/WALKTHROUGH_AR.md), [operations](docs/OPERATIONS.md) and [release instructions](docs/RELEASING.md).
+> **Project status:** Standard-mode HTTP, PostgreSQL/SQL Server 2022/SQLite stores and explicit same-database Transactional APIs, EF Core 10 bridges, and provider-specific ASP.NET Core and NestJS Express endpoints are implemented. Both Orders samples now run a real protected SQLite write. The [preview review](docs/RELEASING.md) covers 14 NuGet, nine npm and seven Composer distributions. See [getting started](docs/GETTING_STARTED.md), [شرح المشروع بالعربي](docs/WALKTHROUGH_AR.md), [operations](docs/OPERATIONS.md) and [release instructions](docs/RELEASING.md).
 
 IdempotencyKit aims to make client retries safer for write APIs. It will detect repeated logical requests, reject conflicting reuse of a key, and replay recorded responses without accidentally executing the same handler twice. For business writes that need stronger crash protection, it will provide an explicitly **transactional** execution API that commits the business mutation and replayable result in the **same database transaction**.
 
@@ -32,7 +32,7 @@ A framework-independent PHP 8.3+ core lives in [`php/`](php/README.md). It consu
 
 ## Workspace packages and provider strategy
 
-All current packages are **source workspaces, not published NuGet/npm artifacts**.
+Use the local preview artifacts for this revision. Existing NuGet preview.1 packages predate these changes.
 
 | Package | Status | Purpose |
 | --- | --- | --- |
@@ -125,7 +125,7 @@ create(@Body() dto: CreateOrderDto) {
 }
 ~~~
 
-The snippets show actual API names but omit the consuming app's authentication, DI and business-service setup. **Neither package is published yet.** For complete registration, integration tests, limits and recovery guarantees, see [HTTP Standard Mode v1](docs/HTTP_STANDARD_V1.md).
+The snippets show actual API names but omit the consuming app's authentication, DI and business-service setup. Use the versions in the [release guide](docs/RELEASING.md). For complete registration, integration tests, limits and recovery guarantees, see [HTTP Standard Mode v1](docs/HTTP_STANDARD_V1.md).
 
 ## Architecture (Standard HTTP and explicit PostgreSQL Transactional Mode implemented)
 

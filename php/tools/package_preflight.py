@@ -1,4 +1,5 @@
 """Check seven Composer distributions in temporary directories without publishing."""
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -134,3 +135,8 @@ if __name__ == "__main__":
         build = Path(work) / "build"
         build.mkdir()
         verify(build, major, version)
+        if os.environ.get("IDK_BETA_OUTPUT") and version == "0.1.0-beta.1":
+            output = Path(os.environ["IDK_BETA_OUTPUT"])
+            output.mkdir()
+            for name in EDGES:
+                shutil.copyfile(build / (name + ".zip"), output / (name + ".zip"))

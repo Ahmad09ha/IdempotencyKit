@@ -1,6 +1,6 @@
 {
   "name": "@idempotencykit/sqlserver",
-  "version": "0.1.0-preview.1",
+  "version": "0.1.0-preview.2",
   "publishConfig": {
     "access": "public",
     "tag": "next",
@@ -23,7 +23,7 @@
     "prepack": "node ../../scripts/stage-migration.mjs sqlserver"
   },
   "dependencies": {
-    "@idempotencykit/core": "0.1.0-preview.1",
+    "@idempotencykit/core": "0.1.0-preview.2",
     "@types/mssql": "^12.3.0",
     "@types/node": "^24.0.0",
     "mssql": "^12.8.1"

@@ -1,7 +1,7 @@
 <Project>
   <Import Project="../Directory.Build.props" />
   <PropertyGroup>
-    <Version>0.1.0-preview.1</Version>
+    <Version>0.1.0-preview.2</Version>
     <Authors>IdempotencyKit contributors</Authors>
     <RepositoryUrl>https://github.com/Ahmad09ha/IdempotencyKit</RepositoryUrl>
     <PackageProjectUrl>https://github.com/Ahmad09ha/IdempotencyKit</PackageProjectUrl>

@@ -59,3 +59,21 @@ jobs:
             echo "Registry $url HTTP $code"
             if [[ "$code" != 404 ]]; then echo "::warning::Check metadata and ownership for $url"; fi
           done
+      - name: Inventory the tested files
+        id: review
+        run: |
+          folder="$RUNNER_TEMP/nuget"
+          if [[ "${{ matrix.platform }}" == npm ]]; then folder="$RUNNER_TEMP/npm-preview"; fi
+          python3 scripts/preview-inventory.py "${{ matrix.platform }}" "$folder" "$GITHUB_SHA" 0.1.0-preview.2
+          (cd "$folder" && sha256sum -c SHA256SUMS)
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ matrix.platform }}-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ steps.review.outputs.folder }}/*.nupkg
+            ${{ steps.review.outputs.folder }}/*.tgz
+            ${{ steps.review.outputs.folder }}/inventory.json
+            ${{ steps.review.outputs.folder }}/SHA256SUMS
